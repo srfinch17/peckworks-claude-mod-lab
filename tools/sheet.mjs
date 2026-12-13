@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const out = process.argv[2] ?? join(root, 'sheet.html')
-const { look, drawScene, describe, cells, rasterColumns, bandRows, options } = await import(
+const { look, drawScene, describe, cells, rasterColumns, bandRows, options, hints } = await import(
   pathToFileURL(join(root, 'mods', 'pw-claude-mod-base', 'hooks', 'scene.ts')).href
 )
 
@@ -62,7 +62,7 @@ for (const [name, one] of Object.entries(cases)) {
   frames[`${id}n`] = Array.from({ length: 80 }, (_, t) => grid(cells(scene, t, 1), rasterColumns(1)))
   html +=
     `<div><b>${name}</b></div><div class="case"><img width="360" src="data:image/svg+xml;utf8,${encodeURIComponent(svg)}"><div>` +
-    `<div class="term"><pre id="${id}"></pre><div class="rows">${rows}<div style="margin-top:3px">${options(scene.phase, scene.isAuto).map(o => `<span class="b">[ ${o.label} ]</span>`).join('')}</div></div></div>` +
+    `<div class="term"><pre id="${id}"></pre><div class="rows">${rows}<div style="margin-top:3px">${options(scene.phase, scene.isAuto).map(o => `<span class="b">[ ${o.label} ]</span>`).join('')}</div><div style="color:#777">${hints(scene.phase, scene.isAuto)}</div></div></div>` +
     `<div class="term" style="margin-top:6px;width:max-content"><pre id="${id}n"></pre><span class="small">narrow terminal: one Claude</span></div>` +
     `<div class="small" style="margin-top:6px">${describe(scene)}</div></div></div>`
 }

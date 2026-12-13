@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { cells, describe, drawScene, look, options, RASTER_ROWS, rasterColumns } from '../hooks/scene'
+import { cells, describe, drawScene, hints, look, options, RASTER_ROWS, rasterColumns } from '../hooks/scene'
 import type { Facts } from '../hooks/scene'
 import type { Prefs, View } from '../types'
 
@@ -97,6 +97,9 @@ test('the options fit the moment', () => {
   expect(options('cooling', false).map(one => one.label)).toEqual(['+ Keep warm', '↻ Auto: off', '▼ Compact'])
   expect(options('cold', true).map(one => one.act)).toEqual(['compact', 'feed', 'auto'])
   expect(options('working', true).map(one => one.label)).toEqual(['↻ Auto: on'])
+  // Every button says what it will do, and the hint line names each by its icon.
+  expect(hints('cooling', false)).toBe('+ renew the cache now (small token cost) · ↻ renew it for me before it expires (a few times, then stops) · ▼ summarize the conversation so it is smaller')
+  expect(hints('cold', true)).toMatch(/full price.*stop renewing/)
 })
 
 const stored = (scene: ReturnType<typeof look>): View => ({ key: 'k', scene, svg: drawScene(scene), alt: describe(scene) })
@@ -125,6 +128,7 @@ test('the band shows the figures and the buttons, with the Claudes on a terminal
     expect((await ui.find({ type: 'Text', text: /cache COOLING/ }))?.text).toMatch(/context ████░░░░░░ 42% · cost ~\$1\.23/)
     expect((await ui.find({ type: 'Text', text: /thinking high/ }))?.text).toMatch(/^fable-5-2 · thinking high/)
     expect((await ui.findAll({ type: 'Button' })).map(one => one.props.label)).toEqual(['+ Keep warm', '↻ Auto: off', '▼ Compact'])
+    expect((await ui.find({ type: 'Text', text: /renew the cache now/ }))?.text).toBe(hints('cooling', false))
     expect((await ui.findAll({ type: 'Raster' })).length).toBe(surface === 'terminal' ? 1 : 0)
     await ui.unmount()
   }

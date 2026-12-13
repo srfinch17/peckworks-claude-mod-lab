@@ -26,6 +26,9 @@ medium, violet high, pink above that), context green then amber from 60% and red
 in gold, and the cache green while warm, amber while cooling, blue when cold, cyan while in use.
 Labels are dim, so the values stand out.
 
+Under the buttons a dim line says what each one will do before you press it, each hint led by its
+button's icon.
+
 Buttons, in the band and in the pane:
 
 - **Keep warm**: renews the cache now. It sends one tiny request over the conversation, so the

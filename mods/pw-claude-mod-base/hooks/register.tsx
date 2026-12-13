@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Prefs, Scene, View } from '../types'
-import { bandRows, cap, cells, describe, drawScene, look, options, RASTER_ROWS, rasterColumns, thousands } from './scene'
+import { bandRows, cap, cells, describe, drawScene, hints, look, options, RASTER_ROWS, rasterColumns, thousands } from './scene'
 import type { Act } from './scene'
 
 const PANE = 'pw-base'
@@ -342,6 +342,9 @@ export const register: Register = on => {
             <Button key={`band-${one.act}`} variant="primary" label={one.label} onPress={async () => $.ui.toast(await act($, one.act), { timeoutMs: 9000 })} />
           ))}
         </Box>
+        <Text dimColor wrap="truncate-end">
+          {hints(scene.phase, scene.isAuto)}
+        </Text>
       </Box>
     )
 
@@ -374,10 +377,13 @@ export const register: Register = on => {
     const now = await read($, view)
     const mine = await read($, prefs)
     const buttons = (
-      <Box flexDirection="row" gap={1}>
+      <Box flexDirection="column">
+        <Box flexDirection="row" gap={1}>
         {options(now.scene?.phase ?? 'none', mine.isAuto).map(one => (
           <Button key={`pane-${one.act}`} variant="primary" label={one.label} onPress={async () => $.ui.toast(await act($, one.act), { timeoutMs: 9000 })} />
         ))}
+        </Box>
+        <Text dimColor>{hints(now.scene?.phase ?? 'none', mine.isAuto)}</Text>
       </Box>
     )
 

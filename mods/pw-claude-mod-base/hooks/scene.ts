@@ -181,19 +181,30 @@ export function bandRows(scene: Scene): Run[][] {
 export type Act = 'feed' | 'auto' | 'compact'
 
 /** The buttons that fit the moment, the one to reach for first. */
-export function options(phase: Phase, isAuto: boolean): { act: Act; label: string }[] {
-  const auto = { act: 'auto' as const, label: isAuto ? '↻ Auto: on' : '↻ Auto: off' }
+export function options(phase: Phase, isAuto: boolean): { act: Act; label: string; hint: string }[] {
+  const auto = {
+    act: 'auto' as const,
+    label: isAuto ? '↻ Auto: on' : '↻ Auto: off',
+    hint: isAuto ? 'stop renewing it for me' : 'renew it for me before it expires (a few times, then stops)',
+  }
+  const compact = 'summarize the conversation so it is smaller'
 
   switch (phase) {
     case 'cold':
-      return [{ act: 'compact', label: '▼ Compact first' }, { act: 'feed', label: '+ Relight' }, auto]
+      return [{ act: 'compact', label: '▼ Compact first', hint: compact }, { act: 'feed', label: '+ Relight', hint: 'rewrite the cache now, at full price' }, auto]
     case 'warm':
     case 'cooling':
-      return [{ act: 'feed', label: '+ Keep warm' }, auto, { act: 'compact', label: '▼ Compact' }]
+      return [{ act: 'feed', label: '+ Keep warm', hint: 'renew the cache now (small token cost)' }, auto, { act: 'compact', label: '▼ Compact', hint: compact }]
     default:
       return [auto]
   }
 }
+
+/** What each button on show will do, said before it is pressed. Each hint leads with its button's icon. */
+export const hints = (phase: Phase, isAuto: boolean) =>
+  options(phase, isAuto)
+    .map(one => `${one.label.slice(0, 1)} ${one.hint}`)
+    .join(' · ')
 
 /** The scene in one or two sentences, for a reader who cannot see the picture. */
 export function describe(scene: Scene): string {
