@@ -46,6 +46,8 @@ Then add the mod to `.claude-plugin/marketplace.json` and give it a README secti
   A plain function that returns `next(e)` is a type error.
 
 **Surfaces**
+- Text colours take hex strings (`color="#3ddc84"`) on the terminal and the desktop app alike. Keep one
+  palette in `scene.ts` and give the band coloured runs from it, so the band and the picture agree.
 - A terminal draws no SVG. Pixels there are ONE `Raster` (cells: base64 of little-endian u32
   triplets `[glyph, foreground, background]`), repainted with `$.ui.blit`. Half blocks (`▀`, `▄`)
   give two square pixels a cell. A pixel that is off takes `0x01000000`, the terminal's own colour.
@@ -79,7 +81,18 @@ Then add the mod to `.claude-plugin/marketplace.json` and give it a README secti
 - A draw test that passes proves the tree is legal, not that it shows. Seed the state the real
   surface sends.
 
+**Tests**
+- The risky part of a mod is what spends tokens or runs on a timer. Test it with `mock.clock(on)`:
+  `tests/auto.test.tsx` in the base mod is the pattern (a fake engine beneath the mod, time moved by hand).
+- `clock.advance` refuses more than 10,000 timer ticks in one move, and a test has 5 seconds. A fast
+  animation timer breaks both: start it from the render hook that needs it, not at session start.
+- In a test, `$.command.run` wants the engine's full input. Pass the command and its word, cast `as never`.
+- A test hook that throws is skipped, and the call then fails with "no implementation for ...".
+  That is how to make a `$` call reject.
+- Draw every frame of an animation in a test (a loop over the frame number), not frame 0 alone.
+
 **The machine**
+- Chain a commit after the check with `&&`, never `;`. The pre-commit hook is the guard for this.
 - A shell command whose text holds a recursive delete is blocked here even inside a string.
   Write such a script to a file and run the file. Leave scratch folders alone.
 - A mod's stored state outlives its code. When an option goes away, accept the old value in the

@@ -34,6 +34,8 @@ export type Prefs = {
   renewals: number
   /** On: no band above the prompt. */
   isHidden: boolean
+  /** The apps' widget was opened once this session; absent in a value an older version stored. */
+  hasOpened?: boolean
 }
 
 /** What is on screen now. `key` is the scene as text: a new picture is stored only when it differs. */

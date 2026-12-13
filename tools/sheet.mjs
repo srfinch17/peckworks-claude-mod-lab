@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const out = process.argv[2] ?? join(root, 'sheet.html')
-const { look, drawScene, describe, cells, rasterColumns, RASTER_ROWS, bar, contextWords, costWords, cacheWords, options } = await import(
+const { look, drawScene, describe, cells, rasterColumns, bandRows, options } = await import(
   pathToFileURL(join(root, 'mods', 'pw-claude-mod-base', 'hooks', 'scene.ts')).href
 )
 
@@ -18,7 +18,7 @@ const facts = over => ({ model: 'claude-fable-5-2', effort: 'high', contextPct: 
 const cases = {
   'just fed (a log flies in, they cheer)': facts({ cacheLeftMs: HOUR - 3000, fedAt: NOW - 3000 }),
   'warm, 42 min left of an hour': facts({}),
-  'warm, auto feed on, 2 logs left, big conversation': facts({ cacheLeftMs: 30 * 60_000, isAuto: true, renewals: 1, contextTokens: 520_000, contextPct: 66, costUsd: 14.5 }),
+  'warm, Auto on, 2 renewals left, big conversation': facts({ cacheLeftMs: 30 * 60_000, isAuto: true, renewals: 1, contextTokens: 520_000, contextPct: 66, costUsd: 14.5 }),
   'cooling: 7 min left': facts({ cacheLeftMs: 7 * 60_000 }),
   'cooling, 5 minute cache: 45 s left': facts({ cacheLeftMs: 45_000, cacheTtlMs: 300_000, contextTokens: 61_000, contextPct: 8, effort: 'low' }),
   'cold for 12 min': facts({ cacheLeftMs: -12 * 60_000 }),
@@ -42,7 +42,7 @@ function grid(encoded, cols) {
 let html =
   '<!doctype html><meta charset="utf-8"><title>pw-claude-mod-base sheet</title><style>body{background:#1b1f24;color:#ccc;font:13px sans-serif;padding:12px}' +
   '.case{display:grid;grid-template-columns:370px 1fr;gap:14px;margin-bottom:18px;align-items:start}.term{background:#0c0c0c;padding:8px;border-radius:6px;display:flex;gap:16px;font:14px/1 Consolas,monospace}' +
-  'pre{margin:0;font:14px/1 Consolas,monospace}.rows{line-height:1.05}.b{border:1px solid #666;padding:0 5px;margin-right:6px}.small{font-size:11px;color:#888}</style>'
+  'pre{margin:0;font:14px/1 Consolas,monospace}.rows{line-height:1.05}.b{color:#d97757;margin-right:8px;white-space:nowrap}.small{font-size:11px;color:#888}</style>'
 const frames = {}
 
 for (const [name, one] of Object.entries(cases)) {
@@ -54,19 +54,19 @@ for (const [name, one] of Object.entries(cases)) {
   }
 
   const id = `t${Object.keys(frames).length}`
-  const tone = { none: '#ccc', working: '#ccc', warm: '#3ddc84', cooling: '#ffb000', cold: '#ff5d5d' }[scene.phase]
+  const rows = bandRows(scene)
+    .map(row => `<div>${row.map(run => `<span style="color:${run.color ?? (run.isDim ? '#777' : '#ccc')};${run.isItalic ? 'font-style:italic;' : ''}${run.isBold ? 'font-weight:700' : ''}">${run.text}</span>`).join('')}</div>`)
+    .join('')
 
-  frames[id] = Array.from({ length: 28 }, (_, t) => grid(cells(scene, t, 3), rasterColumns(3)))
-  frames[`${id}n`] = Array.from({ length: 28 }, (_, t) => grid(cells(scene, t, 1), rasterColumns(1)))
+  frames[id] = Array.from({ length: 80 }, (_, t) => grid(cells(scene, t, 3), rasterColumns(3)))
+  frames[`${id}n`] = Array.from({ length: 80 }, (_, t) => grid(cells(scene, t, 1), rasterColumns(1)))
   html +=
     `<div><b>${name}</b></div><div class="case"><img width="360" src="data:image/svg+xml;utf8,${encodeURIComponent(svg)}"><div>` +
-    `<div class="term"><pre id="${id}"></pre><div class="rows"><div>${scene.model} · thinking ${scene.effort} · <i style="color:#888">“${scene.quip}”</i></div>` +
-    `<div>context ${bar(scene.contextPct, 10)} ${contextWords(scene)} · cost ${costWords(scene)} · <span style="color:${tone}">cache ${cacheWords(scene)}</span></div>` +
-    `<div style="margin-top:3px">${options(scene.phase, scene.isAuto).map(o => `<span class="b">${o.label}</span>`).join('')}</div></div></div>` +
+    `<div class="term"><pre id="${id}"></pre><div class="rows">${rows}<div style="margin-top:3px">${options(scene.phase, scene.isAuto).map(o => `<span class="b">[ ${o.label} ]</span>`).join('')}</div></div></div>` +
     `<div class="term" style="margin-top:6px;width:max-content"><pre id="${id}n"></pre><span class="small">narrow terminal: one Claude</span></div>` +
     `<div class="small" style="margin-top:6px">${describe(scene)}</div></div></div>`
 }
 
-html += `<script>const F=${JSON.stringify(frames)};let t=0;const paint=()=>{for(const id in F)document.getElementById(id).innerHTML=F[id][t%28];t++};paint();setInterval(paint,350)</script>`
+html += `<script>const F=${JSON.stringify(frames)};let t=0;const paint=()=>{for(const id in F)document.getElementById(id).innerHTML=F[id][t%80];t++};paint();setInterval(paint,200)</script>`
 writeFileSync(out, html)
 console.log('drawn', Object.keys(cases).length, 'states to', out)

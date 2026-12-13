@@ -77,7 +77,7 @@ export function look(facts: Facts, now: number): Scene {
     coldMin = Math.min(999, Math.floor(-left / 60_000))
   } else if (left !== null) {
     phase = left < coolingMs(facts.cacheTtlMs) ? 'cooling' : 'warm'
-    leftSec = Math.min(ttlSec, left > 120_000 ? Math.ceil(left / 60_000) * 60 : Math.ceil(left / 15_000) * 15)
+    leftSec = Math.min(ttlSec, left > 120_000 ? Math.floor(left / 60_000) * 60 : Math.ceil(left / 15_000) * 15)
   }
 
   const contextPct = facts.contextPct === null ? null : Math.max(0, Math.min(100, Math.round(facts.contextPct)))
@@ -142,18 +142,54 @@ export function bar(pct: number | null, width: number): string {
   return '█'.repeat(full) + '░'.repeat(width - full)
 }
 
+/** One run of text in the band: a value in its own colour, or a dim label. */
+export type Run = { text: string; color?: string; isDim?: true; isItalic?: true; isBold?: true }
+
+// Colour carries meaning, the same in the band as in the picture.
+const PHASE_COLOR = { none: DIM, working: CYAN, warm: GREEN, cooling: AMBER, cold: ICE } as const
+const EFFORT_COLOR: Record<string, string> = { low: '#8fd3a8', medium: CYAN, high: '#b48cff', xhigh: '#ff6ad5', max: '#ff6ad5' }
+const GOLD = '#ffd23a'
+/** Green with room to spare, amber from 60%, red from 85%. */
+const fullColor = (scene: Scene) => ((scene.contextPct ?? 0) >= 85 ? RED : (scene.contextPct ?? 0) >= 60 ? AMBER : GREEN)
+
+/** The band's two lines of figures as coloured runs. The sheet draws the same runs. */
+export function bandRows(scene: Scene): Run[][] {
+  const dot: Run = { text: ' · ', isDim: true }
+
+  return [
+    [
+      { text: scene.model, color: CLAUDE, isBold: true },
+      dot,
+      { text: 'thinking ', isDim: true },
+      { text: scene.effort, color: EFFORT_COLOR[scene.effort] ?? CYAN },
+      dot,
+      { text: `“${scene.quip}”`, isDim: true, isItalic: true },
+    ],
+    [
+      { text: 'context ', isDim: true },
+      { text: `${bar(scene.contextPct, 10)} ${contextWords(scene)}`, color: fullColor(scene) },
+      dot,
+      { text: 'cost ', isDim: true },
+      { text: costWords(scene), color: GOLD },
+      dot,
+      { text: 'cache ', isDim: true },
+      { text: cacheWords(scene), color: PHASE_COLOR[scene.phase], isBold: true },
+    ],
+  ]
+}
+
 export type Act = 'feed' | 'auto' | 'compact'
 
 /** The buttons that fit the moment, the one to reach for first. */
 export function options(phase: Phase, isAuto: boolean): { act: Act; label: string }[] {
-  const auto = { act: 'auto' as const, label: isAuto ? 'Auto feed: on' : 'Auto feed: off' }
+  const auto = { act: 'auto' as const, label: isAuto ? '↻ Auto: on' : '↻ Auto: off' }
 
   switch (phase) {
     case 'cold':
-      return [{ act: 'compact', label: 'Compact first' }, { act: 'feed', label: 'Relight now' }, auto]
+      return [{ act: 'compact', label: '▼ Compact first' }, { act: 'feed', label: '+ Relight' }, auto]
     case 'warm':
     case 'cooling':
-      return [{ act: 'feed', label: 'Toss a log' }, auto, { act: 'compact', label: 'Compact' }]
+      return [{ act: 'feed', label: '+ Keep warm' }, auto, { act: 'compact', label: '▼ Compact' }]
     default:
       return [auto]
   }
@@ -205,7 +241,7 @@ const STARS = [[40, 48], [318, 44], [136, 40], [250, 54], [82, 62], [286, 72], [
 
 const chip = (x: number, y: number, label: string, value: string, color: string, isLit: boolean) =>
   `<g opacity="${isLit ? 1 : 0.6}"><rect x="${x}" y="${y}" width="82" height="30" rx="5" fill="${color}" fill-opacity="${isLit ? 0.14 : 0.05}" stroke="${color}" stroke-opacity="${isLit ? 0.9 : 0.35}"/>` +
-  `<text x="${x + 41}" y="${y + 14}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${isLit ? color : TEXT}">${esc(value)}</text>` +
+  `<text x="${x + 41}" y="${y + 14}" text-anchor="middle" font-size="${Math.min(11.5, 126 / value.length).toFixed(1)}" font-weight="700" fill="${isLit ? color : TEXT}">${esc(value)}</text>` +
   `<text x="${x + 41}" y="${y + 25}" text-anchor="middle" font-size="7.5" letter-spacing="1" fill="${DIM}">${label}</text></g>`
 
 const STYLE = `<style>
@@ -259,8 +295,7 @@ export function drawScene(scene: Scene): string {
   const dim = phase === 'working' ? 'opacity:.5' : `animation:fade ${scene.ttlSec}s linear ${-elapsed}s both`
   const mood = moodOf(scene)
   const skin = { none: CLAUDE, working: CLAUDE, warm: CLAUDE, cooling: CHILLY, cold: FROZEN }[phase]
-  const stateColor = { none: DIM, working: CYAN, warm: GREEN, cooling: AMBER, cold: ICE }[phase]
-  const fullColor = (scene.contextPct ?? 0) >= 85 ? RED : (scene.contextPct ?? 0) >= 60 ? AMBER : GREEN
+  const stateColor = PHASE_COLOR[phase]
 
   const stars = STARS.slice(0, Math.min(STARS.length, Math.floor(scene.tokens / 50_000)))
     .map(([x, y], i) => `<rect class="star" style="animation-delay:-${(i * 0.7).toFixed(1)}s" x="${x}" y="${y}" width="2" height="2" fill="${TEXT}"/>`)
@@ -321,10 +356,10 @@ export function drawScene(scene: Scene): string {
     chip(96, 120, 'TOKENS HELD', thousands(scene.tokens), CYAN, scene.tokens > 0) +
     chip(184, 120, 'NEXT MESSAGE', next, phase === 'cold' ? ICE : GREEN, phase !== 'none') +
     chip(272, 120, 'AUTO LOGS LEFT', scene.isAuto ? String(scene.logsLeft) : 'off', AMBER, scene.isAuto) +
-    chip(8, 154, 'MODEL', scene.model.slice(0, 11), CLAUDE, true) +
-    chip(96, 154, 'THINKING', scene.effort, CYAN, scene.effort !== '--') +
-    chip(184, 154, 'CONTEXT', contextWords(scene), fullColor, scene.contextPct !== null) +
-    chip(272, 154, 'COST (EST.)', costWords(scene), TEXT, scene.costUsd !== null) +
+    chip(8, 154, 'MODEL', scene.model, CLAUDE, true) +
+    chip(96, 154, 'THINKING', scene.effort, EFFORT_COLOR[scene.effort] ?? CYAN, scene.effort !== '--') +
+    chip(184, 154, 'CONTEXT', contextWords(scene), fullColor(scene), scene.contextPct !== null) +
+    chip(272, 154, 'COST (EST.)', costWords(scene), GOLD, scene.costUsd !== null) +
     '</svg>'
   )
 }
@@ -333,60 +368,276 @@ export function drawScene(scene: Scene): string {
 
 // A terminal cell is about twice as tall as it is wide, so half a cell is one square pixel:
 // the grid is 3 rows of cells, 6 pixels tall. A mini Claude is 9 pixels wide and 5 tall.
+// Each of the three Claudes has its own act for every state of the cache.
 export const RASTER_ROWS = 3
-export const rasterColumns = (dudes: number) => (dudes >= 3 ? 38 : 11)
+export const rasterColumns = (dudes: number) => (dudes >= 3 ? 44 : 12)
 
 const OFF = -1
 const DEFAULT = 0x01000000 // the terminal's own colour
 const SKIN = { none: 0xd97757, working: 0xd97757, warm: 0xd97757, cooling: 0xb9836f, cold: 0x6d87a6 } as const
+const EYE = 0x060b14
+const WHITE = 0xe8f4ff
+const YELLOW = 0xffd23a
+const ORANGE = 0xff7a1a
+const LOG = 0x8a5a33
 
-function dude(px: Int32Array, cols: number, x0: number, color: number, mood: string, t: number) {
-  const isUp = mood === 'working' || mood === 'cheer' ? t % 2 === 0 : mood === 'idle' && t % 8 >= 6
-  const x = x0 + (mood === 'shiver' ? t % 2 : mood === 'frozen' && t % 10 === 0 ? 1 : 0)
-  const y = isUp ? 0 : 1
-  const isArmsUp = mood === 'cheer' && isUp
-  // A frozen Claude stares: no blink.
-  const isBlink = mood !== 'frozen' && t % 14 === 0
-  const rows = [
-    '.XXXXXXX.',
-    isArmsUp ? 'XXoXXXoXX' : '.XoXXXoX.',
-    isArmsUp ? '.XXXXXXX.' : 'XXXXXXXXX',
-    '.XXXXXXX.',
-    mood === 'working' ? (t % 2 === 0 ? '.X...X...' : '...X...X.') : '.X.X.X.X.',
-  ]
+type Canvas = { px: Int32Array; cols: number }
 
-  rows.forEach((row, r) => {
-    for (let i = 0; i < row.length; i += 1) {
-      if (row[i] !== '.') {
-        px[(y + r) * cols + x + i] = row[i] === 'o' && !isBlink ? 0x060b14 : color
-      }
+// One pixel; anything off the canvas is dropped, so an act never has to mind the edge.
+function dot(c: Canvas, x: number, y: number, color: number) {
+  if (x >= 0 && x < c.cols && y >= 0 && y < RASTER_ROWS * 2) {
+    c.px[y * c.cols + x] = color
+  }
+}
+
+type Arm = 'up' | 'out' | 'down'
+type Pose = {
+  /** One pixel off the ground: a hop. */
+  isUp?: boolean
+  armL?: Arm
+  armR?: Arm
+  /** `a` and `b` are the two halves of a step. */
+  legs?: 'stand' | 'a' | 'b'
+  /** Which way the eyes look (-1 left, 0, 1 right), or shut. */
+  eyes?: number | 'shut'
+  /** A cap of this colour on the head: snow. */
+  cap?: number
+}
+const ARM_ROW = { up: 1, out: 2, down: 3 } as const
+
+function dude(c: Canvas, x: number, color: number, pose: Pose = {}) {
+  const y = pose.isUp ? 0 : 1
+
+  for (let r = 0; r < 4; r += 1) {
+    for (let i = 1; i < 8; i += 1) {
+      dot(c, x + i, y + r, r === 0 && pose.cap !== undefined ? pose.cap : color)
     }
-  })
+  }
+
+  dot(c, x, y + ARM_ROW[pose.armL ?? 'out'], color)
+  dot(c, x + 8, y + ARM_ROW[pose.armR ?? 'out'], color)
+
+  for (const leg of pose.legs === 'a' ? [1, 5] : pose.legs === 'b' ? [3, 7] : [1, 3, 5, 7]) {
+    dot(c, x + leg, y + 4, color)
+  }
+
+  // A shut eye is a darker patch of skin, so the face never goes blank.
+  const shift = pose.eyes === 'shut' ? 0 : (pose.eyes ?? 0)
+  const eye = pose.eyes === 'shut' ? (color >> 1) & 0x7f7f7f : EYE
+
+  dot(c, x + 2 + shift, y + 1, eye)
+  dot(c, x + 6 + shift, y + 1, eye)
 }
 
 // The fire: logs on the ground, and a flame as tall as the cache has life left (0 to 5 pixels).
-function campfire(px: Int32Array, cols: number, x0: number, height: number, t: number) {
+function campfire(c: Canvas, x0: number, height: number, t: number, hasEmber: boolean) {
   for (let i = 0; i < 5; i += 1) {
-    px[5 * cols + x0 + i] = height > 0 ? 0x8a5a33 : 0x3a3033
+    dot(c, x0 + i, 5, height > 0 ? LOG : 0x3a3033)
   }
 
   if (height === 0) {
     // One ember that comes and goes.
-    px[4 * cols + x0 + 2] = t % 4 < 2 ? 0xb3402a : OFF
+    if (hasEmber && t % 6 < 3) {
+      dot(c, x0 + 2, 4, 0xb3402a)
+    }
 
     return
   }
 
   const WIDE = [3, 3, 2, 1, 1]
 
-  for (let i = 0; i < height; i += 1) {
+  for (let i = 0; i < Math.min(height, 5); i += 1) {
     const wide = WIDE[i] ?? 1
     // The upper rows lean left and right: the flicker.
     const lean = wide === 3 ? 0 : wide === 2 ? (t + i) % 2 : (t + i) % 3
 
     for (let w = 0; w < wide; w += 1) {
-      px[(4 - i) * cols + x0 + 1 + lean + w] = wide === 3 && w === 1 && i < height - 1 ? 0xffd23a : 0xff7a1a
+      dot(c, x0 + 1 + lean + w, 4 - i, wide === 3 && w === 1 && i < height - 1 ? YELLOW : ORANGE)
     }
+  }
+}
+
+// Where each one stands. The third has room to walk.
+const A = 1
+const FIRE = 12
+const B = 19
+const C = 31
+// A walk there and back over four pixels, one step every two ticks.
+const pace = (beat: number) => ((beat % 8) < 5 ? beat % 8 : 8 - (beat % 8))
+
+// One tick of the show: who does what, for the state the cache is in.
+function stage(c: Canvas, scene: Scene, t: number, isWide: boolean) {
+  const skin = SKIN[scene.phase]
+  const mood = moodOf(scene)
+  const beat = Math.floor(t / 2)
+  const isEven = t % 2 === 0
+  // Each blinks on its own clock.
+  const eyes = (seed: number, look = 0): Pose['eyes'] => ((t + seed) % 23 === 0 ? 'shut' : look)
+  const isLit = scene.phase === 'warm' || scene.phase === 'cooling'
+  let flame = scene.phase === 'working' ? 5 : isLit ? Math.max(1, Math.ceil((5 * scene.leftSec) / scene.ttlSec)) : 0
+
+  if (mood === 'cheer') {
+    // The fire was just fed: a wave goes down the line, and sparks fly.
+    ;[A, B, C].forEach((x, i) => {
+      const isUp = (((t - i * 2) % 8) + 8) % 8 < 3
+
+      if (i === 0 || isWide) {
+        dude(c, x, skin, { isUp, armL: isUp ? 'up' : 'out', armR: isUp ? 'up' : 'out', eyes: isUp ? 'shut' : eyes(i * 7) })
+      }
+    })
+
+    if (isWide) {
+      dot(c, FIRE + 1 - (t % 5), 3 - (t % 5), YELLOW)
+      dot(c, FIRE + 3 + (t % 5), 3 - (t % 5), YELLOW)
+    }
+  } else if (mood === 'working') {
+    // One runs flat out, with sweat.
+    dude(c, A, skin, { isUp: isEven, legs: isEven ? 'a' : 'b', armL: isEven ? 'up' : 'down', armR: isEven ? 'down' : 'up', eyes: eyes(0, 1) })
+
+    if (t % 4 === 1) {
+      dot(c, A - 1, 1, 0x7fd4ff)
+    }
+
+    if (isWide) {
+      // One thinks: dot, dot, dot, idea, hop.
+      const q = beat % 8
+
+      dude(c, B, skin, { isUp: q === 7, armL: q === 7 ? 'up' : 'out', armR: q === 7 ? 'up' : 'out', eyes: eyes(7) })
+
+      for (let n = 0; n < 3 && q < 7; n += 1) {
+        if (q > n * 2) {
+          dot(c, B + 2 + n * 2, 0, q === 6 ? YELLOW : WHITE)
+        }
+      }
+
+      // One hauls logs to the fire and walks back for more.
+      const p = beat % 8
+      const x = C - 1 + pace(beat)
+
+      dude(c, x, skin, { legs: beat % 2 === 0 ? 'a' : 'b', eyes: eyes(13, p < 4 ? 1 : -1) })
+
+      if (p >= 4) {
+        for (let i = 2; i < 7; i += 1) {
+          dot(c, x + i, 0, LOG)
+        }
+      }
+
+      // Sparks up both sides of a roaring fire.
+      dot(c, FIRE - 1, 4 - (t % 5), YELLOW)
+      dot(c, FIRE + 5, 4 - ((t + 2) % 5), YELLOW)
+    }
+  } else if (mood === 'shiver') {
+    // One hugs itself and shivers, breath showing.
+    dude(c, A + (t % 2), skin, { armL: 'down', armR: 'down', eyes: eyes(0, 1) })
+
+    if (t % 8 < 3) {
+      dot(c, A + 10 + (t % 8), t % 8 > 1 ? 1 : 2, WHITE)
+    }
+
+    if (isWide) {
+      // One leans in and blows on the embers, and the flame jumps when the puff lands.
+      const k = t % 6
+
+      dude(c, B - (k < 2 ? 1 : 0), skin, { armR: 'down', eyes: eyes(7, -1) })
+
+      if (k >= 1 && k <= 3) {
+        dot(c, B - 1 - k, 3, 0xaab8c4)
+      }
+
+      flame += k === 4 ? 1 : 0
+
+      // One paces, worried.
+      const x = C - 1 + pace(beat)
+
+      dude(c, x, skin, { legs: beat % 2 === 0 ? 'a' : 'b', eyes: eyes(13, -1) })
+
+      if (t % 6 < 3) {
+        dot(c, x + 4, 0, 0xffb000)
+      }
+    }
+  } else if (mood === 'frozen') {
+    // One is frozen stiff under a cap of snow.
+    dude(c, A, skin, { cap: WHITE, armL: 'down', armR: 'down' })
+
+    if (isWide) {
+      // One shakes so hard its eyes rattle.
+      dude(c, B + (t % 2), skin, { cap: WHITE, armL: 'down', armR: 'down', eyes: t % 4 < 2 ? 'shut' : 0 })
+
+      // One does jumping jacks to keep warm.
+      const isJack = beat % 2 === 0
+
+      dude(c, C, skin, { isUp: isJack, armL: isJack ? 'up' : 'down', armR: isJack ? 'up' : 'down', legs: isJack ? 'a' : 'stand', eyes: eyes(13) })
+
+      // The last smoke off a dead fire.
+      if (beat % 5 < 4) {
+        dot(c, FIRE + 2 + (beat % 2), 3 - (beat % 5), 0x8793a3)
+      }
+    }
+
+    // Snow, falling at two speeds, behind everything.
+    for (let n = 0; n < (isWide ? 6 : 2); n += 1) {
+      const x = (n * 8 + 3 + ((Math.floor(t / 4) + n) % 2)) % c.cols
+      const y = Math.floor((t + n * 4) / (1 + (n % 2))) % 8
+
+      if (y < RASTER_ROWS * 2 && c.px[y * c.cols + x] === OFF) {
+        dot(c, x, y, WHITE)
+      }
+    }
+  } else if (scene.phase === 'none') {
+    // Nothing has happened yet. One is asleep, and its z's drift up.
+    dude(c, A, skin, { armL: 'down', armR: 'down', eyes: 'shut', isUp: t % 16 >= 14 })
+
+    if (Math.floor(t / 3) % 4 < 3) {
+      dot(c, A + 9 + (Math.floor(t / 3) % 4), 2 - (Math.floor(t / 3) % 4), WHITE)
+    }
+
+    if (isWide) {
+      // One waves at you. One looks about.
+      dude(c, B, skin, { armR: beat % 2 === 0 ? 'up' : 'out', eyes: eyes(7), isUp: t % 30 < 2 })
+      dude(c, C, skin, { eyes: eyes(13, [-1, 0, 1, 0][Math.floor(t / 6) % 4]) })
+    }
+  } else {
+    // Warm. One roasts a marshmallow until it is brown, then eats it.
+    const m = t % 40
+
+    if (m < 34) {
+      dude(c, A, skin, { eyes: eyes(0, 1), isUp: t % 16 >= 14 })
+      dot(c, A + 9, 3, LOG)
+      dot(c, A + 10, 3, m < 20 ? WHITE : m < 30 ? 0xd9b38c : 0x6b4226)
+    } else {
+      dude(c, A, skin, { armR: 'up', isUp: isEven, eyes: isEven ? 'shut' : 1 })
+    }
+
+    if (isWide) {
+      // One dances: step left, step right, an arm up each way.
+      const d = beat % 4
+
+      dude(c, B + (d === 1 ? 1 : d === 3 ? -1 : 0), skin, {
+        armL: d === 1 ? 'up' : 'out',
+        armR: d === 3 ? 'up' : 'out',
+        isUp: d % 2 === 1 && isEven,
+        legs: d === 1 ? 'a' : d === 3 ? 'b' : 'stand',
+        eyes: eyes(7),
+      })
+
+      // One juggles two sparks, and watches them go.
+      const k = t % 6
+      const PATH = [[0, 1], [2, 0], [4, 0], [6, 0], [8, 1]] as const
+
+      dude(c, C, skin, { armL: k === 0 || k === 3 ? 'up' : 'out', armR: k === 1 || k === 4 ? 'up' : 'out', eyes: eyes(13, k < 2 ? -1 : k > 3 ? 1 : 0) })
+
+      for (const [ball, color] of [[k, YELLOW], [(k + 3) % 6, 0x00c8e6]] as const) {
+        const at = PATH[ball]
+
+        if (at !== undefined) {
+          dot(c, C + at[0], at[1], color)
+        }
+      }
+    }
+  }
+
+  if (isWide) {
+    campfire(c, FIRE, flame, t, scene.phase === 'cold')
   }
 }
 
@@ -397,20 +648,8 @@ function campfire(px: Int32Array, cols: number, x0: number, height: number, t: n
 export function cells(scene: Scene, t: number, dudes: number): string {
   const cols = rasterColumns(dudes)
   const px = new Int32Array(cols * RASTER_ROWS * 2).fill(OFF)
-  const mood = moodOf(scene)
-  const color = SKIN[scene.phase]
 
-  dude(px, cols, 1, color, mood, t)
-
-  if (dudes >= 3) {
-    const isLit = scene.phase === 'warm' || scene.phase === 'cooling'
-    const height = scene.phase === 'working' ? 5 : isLit ? Math.max(1, Math.ceil((5 * scene.leftSec) / scene.ttlSec)) : 0
-
-    campfire(px, cols, 11, height, t)
-    // Out of step with the first, so they do not move as one.
-    dude(px, cols, 17, color, mood, t + 3)
-    dude(px, cols, 28, color, mood === 'cheer' ? 'idle' : mood, t + 5)
-  }
+  stage({ px, cols }, scene, t, dudes >= 3)
 
   const words = new Uint32Array(cols * RASTER_ROWS * 3)
 

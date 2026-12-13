@@ -1,0 +1,66 @@
+// The part that spends tokens: when a keep-warm request goes out, and when Auto must stop.
+import type { On } from 'claude-code'
+import { expect, mock, test } from 'claude-code/testing'
+
+const NOW = 1_800_000_000_000
+const FIVE_MIN = 300_000
+
+// Stands in for the engine beneath the mod: a five-minute cache that the session itself never
+// renews, and a keep-warm request answered by `fork`. Gives back how many requests went out.
+function world(on: On, fork: () => unknown) {
+  const sent = { count: 0 }
+
+  mock.store(on)
+  on('command.register', () => ({ value: { command: 'pwbase' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.info', () => ({ value: { transcriptPath: '' } }))
+  on('session.model', () => ({ value: 'claude-fable-5-2' }))
+  on('session.usage', () => ({
+    value: { startedAt: NOW, context: { window: 1_000_000, tokens: 300_000, percent: 30 }, rateLimits: [], promptCache: { isWarm: true, expiresAt: NOW + FIVE_MIN, ttl: '5m' as const } },
+  }))
+  on('ui.toast', () => ({ value: undefined }))
+  on('model.fork', () => {
+    sent.count += 1
+
+    return { value: fork() as never }
+  })
+
+  return sent
+}
+
+test('Auto renews a five-minute cache 12 times with no message from the person, then stops', async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  const sent = world(on, () => ({ isAnswered: true, text: 'ok', usage: { cache_read_input_tokens: 300_000, cache_creation_input_tokens: 0 } }))
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  // Only the command and its word matter to the mod; the engine's own fields are left out.
+  await $.command.run({ command: 'pwbase', args: 'auto' } as never)
+
+  // Not due yet: more than 45 seconds are left.
+  await clock.advance(4 * 60_000)
+  expect(sent.count).toBe(0)
+
+  // Due in the last 45 seconds, and again near the end of each lifetime it bought.
+  await clock.advance(60_000)
+  expect(sent.count).toBe(1)
+
+  // Twenty lifetimes on, with nobody there: 12 in all, and not one more.
+  await clock.advance(20 * FIVE_MIN)
+  expect(sent.count).toBe(12)
+})
+
+test('a keep-warm request that fails turns Auto off instead of trying again every five seconds', async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  const sent = world(on, () => {
+    throw new Error('network down')
+  })
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  // Only the command and its word matter to the mod; the engine's own fields are left out.
+  await $.command.run({ command: 'pwbase', args: 'auto' } as never)
+  await clock.advance(FIVE_MIN)
+  expect(sent.count).toBe(1)
+
+  // Pressed by hand, the reason is said.
+  expect(JSON.stringify(await $.command.run({ command: 'pwbase', args: 'now' } as never))).toMatch(/Keep warm failed/)
+})

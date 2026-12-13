@@ -16,6 +16,7 @@ if (target === undefined) {
 }
 
 for (const mod of named.length > 0 ? named : readdirSync(join(root, 'mods'))) {
+  // shortcut: a file deleted or renamed in the repo stays in the copy, clear the session's copy by hand when that matters.
   // The engine's own types folder and tsconfig belong to the copy it loaded, not to the repo.
   cpSync(join(root, 'mods', mod), join(target, mod), { recursive: true, filter: from => !/[\\/]\.claude-plugin[\\/]types|tsconfig\.json$/.test(from) })
   console.log('copied', mod, 'to', join(target, mod))

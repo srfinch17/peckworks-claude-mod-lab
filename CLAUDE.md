@@ -11,6 +11,7 @@ a band above the prompt, a side panel, a slash command, a hook on tool calls.
 - `tools/check.mjs`: type check + `claude plugin validate` + `claude plugin test`, every mod.
 - `tools/sheet.mjs`: draws the base mod in made-up states to `sheet.html` (open it, no server).
 - `tools/try.mjs`: copies the mods into a session's hot-load folder.
+- `.githooks/pre-commit`: runs the check before every commit (`git config core.hooksPath .githooks`, once a clone).
 - `.claude/skills/pw-mod-building/`: the lab's own build loop and the traps already paid for.
 
 ## How to work here

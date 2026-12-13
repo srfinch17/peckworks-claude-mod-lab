@@ -2,13 +2,13 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Prefs, Scene, View } from '../types'
-import { bar, cacheWords, cap, cells, contextWords, costWords, describe, drawScene, look, options, RASTER_ROWS, rasterColumns, thousands } from './scene'
+import { bandRows, cap, cells, describe, drawScene, look, options, RASTER_ROWS, rasterColumns, thousands } from './scene'
 import type { Act } from './scene'
 
 const PANE = 'pw-base'
 const TITLE = 'PW Base'
 const TICK_MS = 5000
-const FRAME_MS = 350
+const FRAME_MS = 200
 // Under this size a cold cache is not worth a word.
 const WORTH_SAYING = 20_000
 // The one message the keep-warm request adds after the conversation. Its reply is thrown away.
@@ -18,6 +18,7 @@ const prefs = atom({ plugin: 'pw-claude-mod-base', key: 'prefs' } as const, { is
 const view = atom({ plugin: 'pw-claude-mod-base', key: 'view' } as const, { key: '', scene: null, svg: '', alt: 'PW Base is starting.' } as View)
 
 let isStarted = false
+let isAnimating = false
 let isBusy = false
 let isTicking = false
 let isFeeding = false
@@ -88,11 +89,11 @@ async function redraw($: EngineInterface): Promise<{ scene: Scene; leftMs: numbe
 // Says in words what the request's own usage numbers showed.
 async function feed($: EngineInterface, isAuto: boolean): Promise<string> {
   if (isFeeding) {
-    return 'A log is already on its way.'
+    return 'A keep-warm request is already on its way.'
   }
 
   if (isBusy) {
-    return 'A turn is running, so the cache is in use and needs no log.'
+    return 'A turn is running, so the cache is in use and needs no keep-warm.'
   }
 
   isFeeding = true
@@ -111,7 +112,7 @@ async function feed($: EngineInterface, isAuto: boolean): Promise<string> {
         await update($, prefs, old => ({ ...old, isAuto: false }))
       }
 
-      return `${reply.isAnswered ? 'The request went out, but the cache was neither read nor written, so nothing changed.' : `The fire could not be fed (${reply.reason}).`}${isAuto ? ' Auto feed switched itself off.' : ''}`
+      return `${reply.isAnswered ? 'The request went out, but the cache was neither read nor written, so nothing changed.' : `Keep warm did not work (${reply.reason}).`}${isAuto ? ' Auto switched itself off.' : ''}`
     }
 
     fedAt = at
@@ -122,15 +123,22 @@ async function feed($: EngineInterface, isAuto: boolean): Promise<string> {
     }
 
     return readBack >= written
-      ? `Fed the fire: ${thousands(readBack)} tokens read back from the cache, so it holds for another ${minutes(ttlMs)}.`
-      : `Relit the fire: ${thousands(written)} tokens written to the cache at full price. It holds for ${minutes(ttlMs)} from now.`
+      ? `Kept warm: ${thousands(readBack)} tokens read back from the cache, so it holds for another ${minutes(ttlMs)}.`
+      : `Relit: ${thousands(written)} tokens written to the cache at full price. It holds for ${minutes(ttlMs)} from now.`
+  } catch (error) {
+    // A request that fails must be heard, and must not be tried again every five seconds.
+    if (isAuto) {
+      await update($, prefs, old => ({ ...old, isAuto: false }))
+    }
+
+    return `Keep warm failed (${error instanceof Error ? error.message : String(error)}).${isAuto ? ' Auto switched itself off.' : ''}`
   } finally {
     isFeeding = false
-    await redraw($)
+    await redraw($).catch(() => undefined)
   }
 }
 
-// One look, every five seconds: redraw, say a change once, and feed the fire if auto feed is due.
+// One look, every five seconds: redraw, say a change once, and keep the cache warm if Auto is on and it is due.
 async function tick($: EngineInterface) {
   if (isTicking) {
     return
@@ -149,7 +157,7 @@ async function tick($: EngineInterface) {
       toldPhase = scene.phase
 
       if (!isFirst && scene.tokens >= WORTH_SAYING && (scene.phase === 'cold' || (scene.phase === 'cooling' && !isCovered))) {
-        $.ui.toast(`${describe(scene)} ${scene.phase === 'cold' ? 'Compact first, or just carry on.' : 'Toss a log to keep it, or compact now while it is cheap.'}`, { timeoutMs: 12_000 })
+        $.ui.toast(`${describe(scene)} ${scene.phase === 'cold' ? 'Compact first, or just carry on.' : 'Press Keep warm to keep it, or compact now while it is cheap.'}`, { timeoutMs: 12_000 })
       }
     }
 
@@ -165,7 +173,7 @@ async function tick($: EngineInterface) {
       $.ui.toast(await feed($, true))
     } else {
       await update($, prefs, old => ({ ...old, isAuto: false }))
-      $.ui.toast(`PW Base: fed the fire ${cap(ttlMs)} times with no message from you, so auto feed stopped.`)
+      $.ui.toast(`PW Base: kept the cache warm ${cap(ttlMs)} times with no message from you, so Auto stopped.`)
     }
   } catch {
     // A look that failed is tried again in five seconds.
@@ -200,8 +208,8 @@ async function act($: EngineInterface, what: Act): Promise<string> {
       await redraw($)
 
       return isOn
-        ? 'Auto feed is ON. Just before the cache runs out, the conversation is read back from the cache, which renews it. Each time costs a cache read of the whole conversation (a small part of full price, not free). It stops by itself after a few times with no message from you.'
-        : 'Auto feed is OFF. The fire burns down by itself, and you are told when it cools.'
+        ? 'Auto is ON. Just before the cache runs out, the conversation is read back from the cache, which renews it. Each time costs a cache read of the whole conversation (a small part of full price, not free). It stops by itself after a few times with no message from you.'
+        : 'Auto is OFF. The cache runs down by itself, and you are told when it cools.'
     }
     case 'compact':
       await $.command.run({ command: 'compact' })
@@ -217,19 +225,30 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'pwbase',
-      description: 'Little Claudes by the cache campfire: show it (big), feed the cache (now), auto feed (auto), hide or show the band (hide)',
+      description: 'Little Claudes by the cache campfire: show it (big), keep the cache warm (now), auto keep-warm on or off (auto), hide or show the band (hide)',
       argumentHint: '[now|auto|big|hide]',
     })
 
-    // The apps get the picture as a small widget. A terminal has the band, and a pane only when asked.
-    if (e.surface !== null && e.surface !== 'terminal') {
+    // A reload starts the module's own variables over, mid-turn too: ask the engine what is true.
+    isBusy = (await $.session.info()).state?.status === 'busy'
+
+    const mine = await read($, prefs)
+    // Hidden is the one choice kept across sessions.
+    const isHidden = (await $.store.get('isHidden')) === true
+    // The apps get the picture as a small widget, once: a reload must not reopen one the person closed.
+    const isOpening = e.surface !== null && e.surface !== 'terminal' && mine.hasOpened !== true
+
+    if (isHidden !== mine.isHidden || isOpening) {
+      await update($, prefs, old => ({ ...old, isHidden, hasOpened: old.hasOpened === true || isOpening }))
+    }
+
+    if (isOpening) {
       void openPane($, false)
     }
 
     if (!isStarted) {
       isStarted = true
       $.clock.every(TICK_MS, () => void tick($))
-      $.clock.every(FRAME_MS, () => animate($))
       // The first look runs after this hook returns, so the session's start waits on nothing.
       $.clock.after(200, () => void tick($))
     }
@@ -252,6 +271,7 @@ export const register: Register = on => {
       const isHidden = !(await read($, prefs)).isHidden
 
       await update($, prefs, old => ({ ...old, isHidden }))
+      await $.store.set('isHidden', isHidden)
 
       return { text: isHidden ? 'The band is hidden. /pwbase hide brings it back.' : 'The band is back.' }
     }
@@ -259,10 +279,10 @@ export const register: Register = on => {
     await openPane($, word === 'big')
     await redraw($)
 
-    return { text: `${(await read($, view)).alt} Auto feed is ${(await read($, prefs)).isAuto ? 'on' : 'off'}. Words after /pwbase: now, auto, big, hide.` }
+    return { text: `${(await read($, view)).alt} Auto is ${(await read($, prefs)).isAuto ? 'on' : 'off'}. Words after /pwbase: now, auto, big, hide.` }
   })
 
-  // A message from the person: auto feed may renew its few times again.
+  // A message from the person: Auto may renew its few times again.
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined && (await read($, prefs)).renewals > 0) {
       await update($, prefs, old => ({ ...old, renewals: 0 }))
@@ -306,18 +326,20 @@ export const register: Register = on => {
     }
 
     const { Box, Button, Text } = $.ui.resolve(e)
-    const tone = { none: undefined, working: undefined, warm: 'success', cooling: 'warning', cold: 'error' }[scene.phase]
     const figures = (
       <Box flexDirection="column">
-        <Text wrap="truncate-end">
-          {scene.model} · thinking {scene.effort} · <Text italic dimColor>“{scene.quip}”</Text>
-        </Text>
-        <Text wrap="truncate-end">
-          context {bar(scene.contextPct, 10)} {contextWords(scene)} · cost {costWords(scene)} · <Text color={tone}>cache {cacheWords(scene)}</Text>
-        </Text>
-        <Box gap={1}>
+        {bandRows(scene).map(row => (
+          <Text wrap="truncate-end">
+            {row.map(run => (
+              <Text color={run.color} dimColor={run.isDim} italic={run.isItalic} weight={run.isBold ? 'bold' : undefined}>
+                {run.text}
+              </Text>
+            ))}
+          </Text>
+        ))}
+        <Box flexDirection="row" gap={1}>
           {options(scene.phase, scene.isAuto).map(one => (
-            <Button key={`band-${one.act}`} label={one.label} onPress={async () => $.ui.toast(await act($, one.act), { timeoutMs: 9000 })} />
+            <Button key={`band-${one.act}`} variant="primary" label={one.label} onPress={async () => $.ui.toast(await act($, one.act), { timeoutMs: 9000 })} />
           ))}
         </Box>
       </Box>
@@ -333,6 +355,12 @@ export const register: Register = on => {
 
     band = { id: e.requestId, dudes }
 
+    // The animation runs only once a terminal has the band on screen.
+    if (!isAnimating) {
+      isAnimating = true
+      $.clock.every(FRAME_MS, () => animate($))
+    }
+
     return (
       <Box gap={2}>
         <Raster key="dudes" columns={rasterColumns(dudes)} rows={RASTER_ROWS} cells={cells(scene, frame, dudes)} />
@@ -346,9 +374,9 @@ export const register: Register = on => {
     const now = await read($, view)
     const mine = await read($, prefs)
     const buttons = (
-      <Box gap={1}>
+      <Box flexDirection="row" gap={1}>
         {options(now.scene?.phase ?? 'none', mine.isAuto).map(one => (
-          <Button key={`pane-${one.act}`} label={one.label} onPress={async () => $.ui.toast(await act($, one.act), { timeoutMs: 9000 })} />
+          <Button key={`pane-${one.act}`} variant="primary" label={one.label} onPress={async () => $.ui.toast(await act($, one.act), { timeoutMs: 9000 })} />
         ))}
       </Box>
     )

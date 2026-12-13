@@ -33,6 +33,9 @@ test('the cache is warm, then cooling in the last fifth, then cold', () => {
   // A five-minute cache cools in its last minute, and counts in 15 second steps.
   expect(left(45_000, { cacheTtlMs: 300_000 }).phase).toBe('cooling')
   expect(left(45_000, { cacheTtlMs: 300_000 }).leftSec).toBe(45)
+  // Whole minutes round down: the band never promises time the cache does not have.
+  expect(left(121_000).leftSec).toBe(120)
+  expect(left(41 * 60_000 + 59_000).leftSec).toBe(41 * 60)
   expect(left(null).phase).toBe('none')
   expect(left(42 * 60_000, { isBusy: true }).phase).toBe('working')
 })
@@ -78,7 +81,10 @@ test('the terminal grid is the size it says, and it moves', () => {
   for (const scene of STATES) {
     for (const dudes of [1, 3]) {
       // Three u32 a cell, four bytes each, base64 of that.
-      expect(cells(scene, 0, dudes)).toHaveLength(Math.ceil((rasterColumns(dudes) * RASTER_ROWS * 12) / 3) * 4)
+      // Every frame of every act: one that throws, or draws a wrong size, fails here.
+      for (let t = 0; t < 80; t += 1) {
+        expect(cells(scene, t, dudes)).toHaveLength(Math.ceil((rasterColumns(dudes) * RASTER_ROWS * 12) / 3) * 4)
+      }
     }
   }
 
@@ -88,9 +94,9 @@ test('the terminal grid is the size it says, and it moves', () => {
 })
 
 test('the options fit the moment', () => {
-  expect(options('cooling', false).map(one => one.label)).toEqual(['Toss a log', 'Auto feed: off', 'Compact'])
+  expect(options('cooling', false).map(one => one.label)).toEqual(['+ Keep warm', '↻ Auto: off', '▼ Compact'])
   expect(options('cold', true).map(one => one.act)).toEqual(['compact', 'feed', 'auto'])
-  expect(options('working', true).map(one => one.label)).toEqual(['Auto feed: on'])
+  expect(options('working', true).map(one => one.label)).toEqual(['↻ Auto: on'])
 })
 
 const stored = (scene: ReturnType<typeof look>): View => ({ key: 'k', scene, svg: drawScene(scene), alt: describe(scene) })
@@ -118,7 +124,7 @@ test('the band shows the figures and the buttons, with the Claudes on a terminal
 
     expect((await ui.find({ type: 'Text', text: /cache COOLING/ }))?.text).toMatch(/context ████░░░░░░ 42% · cost ~\$1\.23/)
     expect((await ui.find({ type: 'Text', text: /thinking high/ }))?.text).toMatch(/^fable-5-2 · thinking high/)
-    expect((await ui.findAll({ type: 'Button' })).map(one => one.props.label)).toEqual(['Toss a log', 'Auto feed: off', 'Compact'])
+    expect((await ui.findAll({ type: 'Button' })).map(one => one.props.label)).toEqual(['+ Keep warm', '↻ Auto: off', '▼ Compact'])
     expect((await ui.findAll({ type: 'Raster' })).length).toBe(surface === 'terminal' ? 1 : 0)
     await ui.unmount()
   }

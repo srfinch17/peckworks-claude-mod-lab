@@ -2,7 +2,7 @@
 //   node tools/check.mjs [mod-name ...]
 // Exits non-zero on the first thing that fails. Run it before a mod is loaded or committed.
 import { execSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -38,6 +38,8 @@ if (!existsSync(join(tools, 'node_modules', 'typescript'))) {
   run('npm install --no-audit --no-fund', tools)
 }
 
+// Which build's API the mods are checked against: an old file here passes code a newer engine refuses.
+console.log(`\nEngine types: ${readFileSync(kept, 'utf8').split('\n', 1)[0]}`)
 run('npx tsc -p tsconfig.json', tools)
 
 for (const mod of mods) {
