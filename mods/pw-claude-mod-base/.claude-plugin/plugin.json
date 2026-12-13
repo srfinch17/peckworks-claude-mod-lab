@@ -1,0 +1,8 @@
+{
+  "name": "pw-claude-mod-base",
+  "version": "0.1.0",
+  "description": "A status band with little animated Claudes around a campfire: model, thinking level, context, estimated cost and prompt cache state, with buttons to keep the cache warm",
+  "author": { "name": "peckworks" },
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}

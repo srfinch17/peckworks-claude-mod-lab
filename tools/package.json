@@ -1,0 +1,8 @@
+{
+  "name": "peckworks-claude-mod-lab-tools",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "typescript": "^5.4.0"
+  }
+}

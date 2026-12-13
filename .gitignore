@@ -1,0 +1,20 @@
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# Written by the engine when it loads a mod from this folder
+mods/*/.claude-plugin/types/
+mods/*/tsconfig.json
+
+# The engine's API types for one build, copied in by tools/check.mjs
+tools/types/
+
+# Scratch
+node_modules/
+package-lock.json
+sheet.html
+*.log
+.claude/settings.local.json

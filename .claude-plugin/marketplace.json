@@ -1,0 +1,12 @@
+{
+  "name": "peckworks-claude-mod-lab",
+  "owner": {
+    "name": "peckworks"
+  },
+  "plugins": [
+    {
+      "name": "pw-claude-mod-base",
+      "source": "./mods/pw-claude-mod-base"
+    }
+  ]
+}

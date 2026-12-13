@@ -1,0 +1,157 @@
+import { expect, test } from 'claude-code/testing'
+
+import { cells, describe, drawScene, look, options, RASTER_ROWS, rasterColumns } from '../hooks/scene'
+import type { Facts } from '../hooks/scene'
+import type { Prefs, View } from '../types'
+
+const NOW = 1_800_000_000_000
+const HOUR = 3_600_000
+const facts = (over: Partial<Facts>): Facts => ({
+  model: 'claude-fable-5-2',
+  effort: 'high',
+  contextPct: 42,
+  contextTokens: 312_000,
+  costUsd: 1.234,
+  cacheLeftMs: 42 * 60_000,
+  cacheTtlMs: HOUR,
+  recacheTokens: null,
+  isBusy: false,
+  isAuto: false,
+  renewals: 0,
+  fedAt: null,
+  ...over,
+})
+const left = (ms: number | null, over: Partial<Facts> = {}) => look(facts({ cacheLeftMs: ms, ...over }), NOW)
+
+test('the cache is warm, then cooling in the last fifth, then cold', () => {
+  expect(left(42 * 60_000).phase).toBe('warm')
+  expect(left(42 * 60_000).leftSec).toBe(42 * 60)
+  expect(left(13 * 60_000).phase).toBe('warm')
+  expect(left(11 * 60_000).phase).toBe('cooling')
+  expect(left(-12 * 60_000).phase).toBe('cold')
+  expect(left(-12 * 60_000).coldMin).toBe(12)
+  // A five-minute cache cools in its last minute, and counts in 15 second steps.
+  expect(left(45_000, { cacheTtlMs: 300_000 }).phase).toBe('cooling')
+  expect(left(45_000, { cacheTtlMs: 300_000 }).leftSec).toBe(45)
+  expect(left(null).phase).toBe('none')
+  expect(left(42 * 60_000, { isBusy: true }).phase).toBe('working')
+})
+
+test('the figures are rounded to what the words show, and missing ones say so', () => {
+  const scene = left(42 * 60_000)
+
+  expect(scene.model).toBe('fable-5-2')
+  expect(scene.costUsd).toBe(1.23)
+  expect(describe(scene)).toBe('The cache is warm: 42 min left, 312k tokens held. Model fable-5-2, thinking high, context 42%, estimated cost ~$1.23.')
+
+  const bare = left(null, { effort: null, contextPct: null, contextTokens: null, costUsd: null })
+
+  expect(describe(bare)).toMatch(/thinking --, context --, estimated cost --\./)
+  // Auto feed's logs: what it will still do by itself.
+  expect(left(60_000, { isAuto: true, renewals: 1 }).logsLeft).toBe(2)
+  expect(left(60_000, { isAuto: true, cacheTtlMs: 300_000, renewals: 3 }).logsLeft).toBe(9)
+  // A stuffed context has its own lines.
+  expect(left(42 * 60_000, { contextPct: 91 }).quip).toMatch(/stuffed|pop|burst/)
+})
+
+const STATES = [left(42 * 60_000), left(42 * 60_000, { fedAt: NOW - 3000 }), left(7 * 60_000), left(-12 * 60_000), left(null, { contextTokens: 0 }), left(1, { isBusy: true })]
+
+test('the picture has no hole, burns from where the cache is, and holds still inside a minute', () => {
+  for (const scene of STATES) {
+    const svg = drawScene(scene)
+
+    for (const hole of ['undefined', 'NaN', 'null']) {
+      expect(svg.includes(hole)).toBe(false)
+    }
+  }
+
+  // 42 minutes left of an hour: the flame's one long animation starts 1080 seconds in.
+  expect(drawScene(left(42 * 60_000)).includes('animation:burn 3600s linear -1080s both')).toBe(true)
+  // Twenty seconds later the words are the same, so the picture is the same string: no redraw.
+  expect(drawScene(left(42 * 60_000 - 20_000))).toBe(drawScene(left(42 * 60_000 - 40_000)))
+  expect(drawScene(left(-12 * 60_000)).includes('animation:burn')).toBe(false)
+  // A model name cannot break the picture.
+  expect(drawScene(left(60_000, { model: '<b>&' })).includes('&lt;b&gt;&amp;')).toBe(true)
+})
+
+test('the terminal grid is the size it says, and it moves', () => {
+  for (const scene of STATES) {
+    for (const dudes of [1, 3]) {
+      // Three u32 a cell, four bytes each, base64 of that.
+      expect(cells(scene, 0, dudes)).toHaveLength(Math.ceil((rasterColumns(dudes) * RASTER_ROWS * 12) / 3) * 4)
+    }
+  }
+
+  const frames = new Set(Array.from({ length: 16 }, (_, t) => cells(left(42 * 60_000), t, 3)))
+
+  expect(frames.size > 1).toBe(true)
+})
+
+test('the options fit the moment', () => {
+  expect(options('cooling', false).map(one => one.label)).toEqual(['Toss a log', 'Auto feed: off', 'Compact'])
+  expect(options('cold', true).map(one => one.act)).toEqual(['compact', 'feed', 'auto'])
+  expect(options('working', true).map(one => one.label)).toEqual(['Auto feed: on'])
+})
+
+const stored = (scene: ReturnType<typeof look>): View => ({ key: 'k', scene, svg: drawScene(scene), alt: describe(scene) })
+const PREFS: Prefs = { isAuto: false, renewals: 0, isHidden: false }
+const BAND = {
+  plugin: 'pw-claude-mod-base',
+  component: 'AbovePrompt',
+  requestId: 'band',
+  props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 5, bodyColumns: 120, scroll: { offset: 0, bodyRows: 5 }, view: {} },
+} as const
+const PANE = {
+  plugin: 'pw-claude-mod-base',
+  component: 'Pane',
+  requestId: 'pw-base',
+  props: { title: 'PW Base', isFocused: false, bodyColumns: 60, placement: 'dock', scroll: { offset: 0, bodyRows: 30 }, view: {} },
+} as const
+
+test('the band shows the figures and the buttons, with the Claudes on a terminal only', async ($, on) => {
+  let prefs = PREFS
+
+  on('state.get', (_, e) => ({ value: { value: (e.key === 'view' ? stored(left(7 * 60_000)) : prefs) as never, version: prefs.isHidden ? 2 : 1 } }))
+
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ ...BAND, surface })
+
+    expect((await ui.find({ type: 'Text', text: /cache COOLING/ }))?.text).toMatch(/context ████░░░░░░ 42% · cost ~\$1\.23/)
+    expect((await ui.find({ type: 'Text', text: /thinking high/ }))?.text).toMatch(/^fable-5-2 · thinking high/)
+    expect((await ui.findAll({ type: 'Button' })).map(one => one.props.label)).toEqual(['Toss a log', 'Auto feed: off', 'Compact'])
+    expect((await ui.findAll({ type: 'Raster' })).length).toBe(surface === 'terminal' ? 1 : 0)
+    await ui.unmount()
+  }
+
+  // Hidden: the mod draws nothing of its own.
+  prefs = { ...PREFS, isHidden: true }
+
+  const hidden = await $.ui.mount({ ...BAND, surface: 'terminal' })
+
+  expect(await hidden.findAll({ type: 'Button' })).toHaveLength(0)
+  await hidden.unmount()
+})
+
+test('the pane is the picture alone as a widget, picture and buttons docked, words on a terminal', async ($, on) => {
+  const scene = left(7 * 60_000)
+
+  on('state.get', (_, e) => ({ value: { value: (e.key === 'view' ? stored(scene) : PREFS) as never, version: 1 } }))
+
+  const widget = await $.ui.mount({ ...PANE, props: { ...PANE.props, placement: 'widget' }, surface: 'desktop' })
+
+  expect(await widget.find({ type: 'Svg' })).toBeDefined()
+  expect(await widget.findAll({ type: 'Button' })).toHaveLength(0)
+  await widget.unmount()
+
+  const docked = await $.ui.mount({ ...PANE, surface: 'desktop' })
+
+  expect(await docked.find({ type: 'Svg' })).toBeDefined()
+  expect(await docked.findAll({ type: 'Button' })).toHaveLength(3)
+  await docked.unmount()
+
+  const terminal = await $.ui.mount({ ...PANE, surface: 'terminal' })
+
+  expect(await terminal.find({ type: 'Svg' })).toBeUndefined()
+  expect((await terminal.find({ type: 'Text', text: /cooling/ }))?.text).toBe(describe(scene))
+  await terminal.unmount()
+})

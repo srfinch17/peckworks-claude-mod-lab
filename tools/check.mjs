@@ -1,0 +1,48 @@
+// Checks every mod in mods/ (or the ones named): type check, `claude plugin validate`, `claude plugin test`.
+//   node tools/check.mjs [mod-name ...]
+// Exits non-zero on the first thing that fails. Run it before a mod is loaded or committed.
+import { execSync } from 'node:child_process'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const tools = dirname(fileURLToPath(import.meta.url))
+const root = dirname(tools)
+const mods = process.argv.length > 2 ? process.argv.slice(2) : readdirSync(join(root, 'mods'))
+const run = (command, cwd = root) => {
+  console.log(`\n> ${command}`)
+  execSync(command, { cwd, stdio: 'inherit' })
+}
+
+// The engine's API types. The plugin-authoring skill writes them to a temp folder each time it
+// loads; the newest copy found is kept in tools/types/ (not committed: it belongs to one build).
+const kept = join(tools, 'types', 'claude-code.d.ts')
+const skills = join(tmpdir(), 'claude', 'bundled-skills')
+const found = !existsSync(skills)
+  ? []
+  : readdirSync(skills)
+      .flatMap(version => readdirSync(join(skills, version)).map(hash => join(skills, version, hash, 'plugin-authoring', 'types', 'claude-code.d.ts')))
+      .filter(existsSync)
+      .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)
+
+if (found[0] !== undefined) {
+  mkdirSync(dirname(kept), { recursive: true })
+  copyFileSync(found[0], kept)
+} else if (!existsSync(kept)) {
+  console.error('No engine types found. In Claude Code, load the plugin-authoring skill once (it writes them), then run this again.')
+  process.exit(1)
+}
+
+if (!existsSync(join(tools, 'node_modules', 'typescript'))) {
+  run('npm install --no-audit --no-fund', tools)
+}
+
+run('npx tsc -p tsconfig.json', tools)
+
+for (const mod of mods) {
+  run(`claude plugin validate "${join(root, 'mods', mod)}"`)
+  run(`claude plugin test "${join(root, 'mods', mod)}"`)
+}
+
+console.log(`\nAll checks passed: ${mods.join(', ')}`)

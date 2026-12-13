@@ -1,0 +1,385 @@
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
+
+import type { Prefs, Scene, View } from '../types'
+import { bar, cacheWords, cap, cells, contextWords, costWords, describe, drawScene, look, options, RASTER_ROWS, rasterColumns, thousands } from './scene'
+import type { Act } from './scene'
+
+const PANE = 'pw-base'
+const TITLE = 'PW Base'
+const TICK_MS = 5000
+const FRAME_MS = 350
+// Under this size a cold cache is not worth a word.
+const WORTH_SAYING = 20_000
+// The one message the keep-warm request adds after the conversation. Its reply is thrown away.
+const PING = 'Cache keep-warm ping. You have no tools here. Do not think it over: reply with the single word ok.'
+
+const prefs = atom({ plugin: 'pw-claude-mod-base', key: 'prefs' } as const, { isAuto: false, renewals: 0, isHidden: false } as Prefs)
+const view = atom({ plugin: 'pw-claude-mod-base', key: 'view' } as const, { key: '', scene: null, svg: '', alt: 'PW Base is starting.' } as View)
+
+let isStarted = false
+let isBusy = false
+let isTicking = false
+let isFeeding = false
+// How hard the main conversation's last request thought; the engine says it per request.
+let effort: string | null = null
+// The engine may stop reporting an expiry once the cache has run out: the last one seen says how long ago.
+let lastExpiry: number | null = null
+// A feed renews the cache with a request of the mod's own: when it last did, and until when that holds.
+let fedAt: number | null = null
+let fedUntil = 0
+// The phase the person was last told about; null until the first look after a load, which says nothing.
+let toldPhase: Scene['phase'] | null = null
+// What the terminal's animation repaints: the scene on screen, and where the band drew its grid.
+let shown: Scene | null = null
+let band: { id: string; dudes: number } | null = null
+let frame = 0
+
+const minutes = (ms: number) => (ms < 90_000 ? `${Math.round(ms / 1000)} s` : `${Math.round(ms / 60_000)} min`)
+
+// Reads the engine's figures, draws the scene as it is now, and stores it only when it differs.
+async function redraw($: EngineInterface): Promise<{ scene: Scene; leftMs: number | null; ttlMs: number }> {
+  const now = await $.clock.now()
+  const usage = await $.session.usage()
+  const cache = usage.promptCache
+  const mine = await read($, prefs)
+
+  if (cache === undefined) {
+    // No cache at all: a new or cleared conversation.
+    lastExpiry = null
+    fedUntil = 0
+  } else if (cache.expiresAt !== undefined) {
+    lastExpiry = cache.expiresAt
+  }
+
+  const expiry = lastExpiry === null && fedUntil === 0 ? null : Math.max(lastExpiry ?? 0, fedUntil)
+  const leftMs = expiry === null ? null : expiry - now
+  const ttlMs = cache?.ttl === '1h' ? 3_600_000 : 300_000
+  const scene = look(
+    {
+      model: await $.session.model(),
+      effort,
+      contextPct: usage.context.percent ?? null,
+      contextTokens: usage.context.tokens ?? null,
+      costUsd: usage.cost?.usd ?? null,
+      cacheLeftMs: leftMs,
+      cacheTtlMs: ttlMs,
+      recacheTokens: cache?.recacheTokens ?? null,
+      isBusy,
+      isAuto: mine.isAuto,
+      renewals: mine.renewals,
+      fedAt,
+    },
+    now,
+  )
+  const key = JSON.stringify(scene)
+
+  shown = scene
+
+  if ((await read($, view)).key !== key) {
+    await update($, view, () => ({ key, scene, svg: drawScene(scene), alt: describe(scene) }))
+  }
+
+  return { scene, leftMs, ttlMs }
+}
+
+// Feeds the fire: asks the model one throwaway question over the conversation as it was last
+// sent, so the API reads it back from the cache, which renews the cache's lifetime.
+// Says in words what the request's own usage numbers showed.
+async function feed($: EngineInterface, isAuto: boolean): Promise<string> {
+  if (isFeeding) {
+    return 'A log is already on its way.'
+  }
+
+  if (isBusy) {
+    return 'A turn is running, so the cache is in use and needs no log.'
+  }
+
+  isFeeding = true
+
+  try {
+    const at = await $.clock.now()
+    const ttlMs = (await $.session.usage()).promptCache?.ttl === '1h' ? 3_600_000 : 300_000
+    // No effort is named: naming one can write the whole conversation to the cache a second
+    // time on some models, the very cost this avoids.
+    const reply = await $.model.fork({ prompt: PING })
+    const readBack = reply.isAnswered ? (reply.usage.cache_read_input_tokens ?? 0) : 0
+    const written = reply.isAnswered ? (reply.usage.cache_creation_input_tokens ?? 0) : 0
+
+    if (readBack === 0 && written === 0) {
+      if (isAuto) {
+        await update($, prefs, old => ({ ...old, isAuto: false }))
+      }
+
+      return `${reply.isAnswered ? 'The request went out, but the cache was neither read nor written, so nothing changed.' : `The fire could not be fed (${reply.reason}).`}${isAuto ? ' Auto feed switched itself off.' : ''}`
+    }
+
+    fedAt = at
+    fedUntil = at + ttlMs
+
+    if (isAuto) {
+      await update($, prefs, old => ({ ...old, renewals: old.renewals + 1 }))
+    }
+
+    return readBack >= written
+      ? `Fed the fire: ${thousands(readBack)} tokens read back from the cache, so it holds for another ${minutes(ttlMs)}.`
+      : `Relit the fire: ${thousands(written)} tokens written to the cache at full price. It holds for ${minutes(ttlMs)} from now.`
+  } finally {
+    isFeeding = false
+    await redraw($)
+  }
+}
+
+// One look, every five seconds: redraw, say a change once, and feed the fire if auto feed is due.
+async function tick($: EngineInterface) {
+  if (isTicking) {
+    return
+  }
+
+  isTicking = true
+
+  try {
+    const { scene, leftMs, ttlMs } = await redraw($)
+    const mine = await read($, prefs)
+    const isCovered = mine.isAuto && mine.renewals < cap(ttlMs)
+
+    if (scene.phase !== toldPhase) {
+      const isFirst = toldPhase === null
+
+      toldPhase = scene.phase
+
+      if (!isFirst && scene.tokens >= WORTH_SAYING && (scene.phase === 'cold' || (scene.phase === 'cooling' && !isCovered))) {
+        $.ui.toast(`${describe(scene)} ${scene.phase === 'cold' ? 'Compact first, or just carry on.' : 'Toss a log to keep it, or compact now while it is cheap.'}`, { timeoutMs: 12_000 })
+      }
+    }
+
+    // Late enough not to waste the lifetime, early enough for the request to land: the last
+    // twentieth of it, and at least 45 seconds.
+    const isDue = leftMs !== null && leftMs > 0 && leftMs < Math.max(45_000, ttlMs * 0.05)
+
+    if (!mine.isAuto || !isDue || isBusy || isFeeding) {
+      return
+    }
+
+    if (isCovered) {
+      $.ui.toast(await feed($, true))
+    } else {
+      await update($, prefs, old => ({ ...old, isAuto: false }))
+      $.ui.toast(`PW Base: fed the fire ${cap(ttlMs)} times with no message from you, so auto feed stopped.`)
+    }
+  } catch {
+    // A look that failed is tried again in five seconds.
+  } finally {
+    isTicking = false
+  }
+}
+
+// The terminal's animation: repaints the band's grid in place, with no redraw.
+function animate($: EngineInterface) {
+  frame += 1
+
+  if (band === null || shown === null) {
+    return
+  }
+
+  // A band that is gone refuses the repaint: wait for its next drawing to say where it is.
+  $.ui.blit({ requestId: band.id, key: 'dudes', cells: cells(shown, frame, band.dudes) }).catch(() => {
+    band = null
+  })
+}
+
+// What a button, or a word after /pwbase, does. Answers in words.
+async function act($: EngineInterface, what: Act): Promise<string> {
+  switch (what) {
+    case 'feed':
+      return feed($, false)
+    case 'auto': {
+      const isOn = !(await read($, prefs)).isAuto
+
+      await update($, prefs, old => ({ ...old, isAuto: isOn, renewals: 0 }))
+      await redraw($)
+
+      return isOn
+        ? 'Auto feed is ON. Just before the cache runs out, the conversation is read back from the cache, which renews it. Each time costs a cache read of the whole conversation (a small part of full price, not free). It stops by itself after a few times with no message from you.'
+        : 'Auto feed is OFF. The fire burns down by itself, and you are told when it cools.'
+    }
+    case 'compact':
+      await $.command.run({ command: 'compact' })
+
+      return 'Compacting: the conversation is being summarized, so every message after this one is small.'
+  }
+}
+
+const openPane = ($: EngineInterface, isBig: boolean) =>
+  $.ui.open(isBig ? { id: PANE, title: TITLE } : { id: PANE, title: TITLE, placement: 'widget' })
+
+export const register: Register = on => {
+  on('session.start', async ($, e, next) => {
+    await $.command.register({
+      name: 'pwbase',
+      description: 'Little Claudes by the cache campfire: show it (big), feed the cache (now), auto feed (auto), hide or show the band (hide)',
+      argumentHint: '[now|auto|big|hide]',
+    })
+
+    // The apps get the picture as a small widget. A terminal has the band, and a pane only when asked.
+    if (e.surface !== null && e.surface !== 'terminal') {
+      void openPane($, false)
+    }
+
+    if (!isStarted) {
+      isStarted = true
+      $.clock.every(TICK_MS, () => void tick($))
+      $.clock.every(FRAME_MS, () => animate($))
+      // The first look runs after this hook returns, so the session's start waits on nothing.
+      $.clock.after(200, () => void tick($))
+    }
+
+    return next(e)
+  })
+
+  on('command.run', { command: 'pwbase' }, async ($, e) => {
+    const word = e.args.trim().toLowerCase()
+
+    if (word === 'now') {
+      return { text: await act($, 'feed') }
+    }
+
+    if (word === 'auto') {
+      return { text: await act($, 'auto') }
+    }
+
+    if (word === 'hide') {
+      const isHidden = !(await read($, prefs)).isHidden
+
+      await update($, prefs, old => ({ ...old, isHidden }))
+
+      return { text: isHidden ? 'The band is hidden. /pwbase hide brings it back.' : 'The band is back.' }
+    }
+
+    await openPane($, word === 'big')
+    await redraw($)
+
+    return { text: `${(await read($, view)).alt} Auto feed is ${(await read($, prefs)).isAuto ? 'on' : 'off'}. Words after /pwbase: now, auto, big, hide.` }
+  })
+
+  // A message from the person: auto feed may renew its few times again.
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined && (await read($, prefs)).renewals > 0) {
+      await update($, prefs, old => ({ ...old, renewals: 0 }))
+    }
+
+    return next(e)
+  })
+
+  // Each request of the main conversation says how hard it thinks. Only read here: the request goes on untouched.
+  // (`function*` with `yield*` is the engine's form for this one event, whose answer arrives in pieces.)
+  on('turn.step', async function* ($, e, next) {
+    if (e.agentId === undefined) {
+      effort = e.effort === undefined ? null : String(e.effort)
+    }
+
+    return yield* next(e)
+  })
+
+  // The engine pushes its own figures when one moves: context, cost, the prompt cache.
+  on('session.measure', async ($, e, next) => {
+    await redraw($).catch(() => undefined)
+
+    return next(e)
+  })
+
+  on('session.state', async ($, e, next) => {
+    isBusy = e.status === 'busy'
+    await redraw($).catch(() => undefined)
+
+    return next(e)
+  })
+
+  // The band above the prompt: the Claudes (a terminal draws them as a cell grid), three lines of figures, the buttons.
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const now = await read($, view)
+    const mine = await read($, prefs)
+    const scene = now.scene
+
+    if (scene === null || mine.isHidden || e.props.hasSurvey) {
+      return next(e)
+    }
+
+    const { Box, Button, Text } = $.ui.resolve(e)
+    const tone = { none: undefined, working: undefined, warm: 'success', cooling: 'warning', cold: 'error' }[scene.phase]
+    const figures = (
+      <Box flexDirection="column">
+        <Text wrap="truncate-end">
+          {scene.model} · thinking {scene.effort} · <Text italic dimColor>“{scene.quip}”</Text>
+        </Text>
+        <Text wrap="truncate-end">
+          context {bar(scene.contextPct, 10)} {contextWords(scene)} · cost {costWords(scene)} · <Text color={tone}>cache {cacheWords(scene)}</Text>
+        </Text>
+        <Box gap={1}>
+          {options(scene.phase, scene.isAuto).map(one => (
+            <Button key={`band-${one.act}`} label={one.label} onPress={async () => $.ui.toast(await act($, one.act), { timeoutMs: 9000 })} />
+          ))}
+        </Box>
+      </Box>
+    )
+
+    if (e.surface !== 'terminal') {
+      return figures
+    }
+
+    const { Raster } = $.ui.resolve(e)
+    // Three Claudes and the fire where there is room, one Claude where there is not.
+    const dudes = e.props.bodyColumns >= 100 ? 3 : 1
+
+    band = { id: e.requestId, dudes }
+
+    return (
+      <Box gap={2}>
+        <Raster key="dudes" columns={rasterColumns(dudes)} rows={RASTER_ROWS} cells={cells(scene, frame, dudes)} />
+        {figures}
+      </Box>
+    )
+  })
+
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    const { Box, Button, Text } = $.ui.resolve(e)
+    const now = await read($, view)
+    const mine = await read($, prefs)
+    const buttons = (
+      <Box gap={1}>
+        {options(now.scene?.phase ?? 'none', mine.isAuto).map(one => (
+          <Button key={`pane-${one.act}`} label={one.label} onPress={async () => $.ui.toast(await act($, one.act), { timeoutMs: 9000 })} />
+        ))}
+      </Box>
+    )
+
+    // A terminal draws no SVG, and before the first look there is none: words and buttons.
+    if (e.surface === 'terminal' || now.svg === '') {
+      return (
+        <Box flexDirection="column">
+          <Text>{now.alt}</Text>
+          {buttons}
+        </Box>
+      )
+    }
+
+    const { Svg } = $.ui.resolve(e)
+    const picture = <Svg source={now.svg} alt={now.alt} isInteractive />
+
+    // Minimized, the picture alone: it is the glance.
+    if (e.props.placement === 'widget') {
+      return picture
+    }
+
+    return (
+      <Box flexDirection="column" gap={1}>
+        {picture}
+        <Text>{now.alt}</Text>
+        {buttons}
+        <Text dimColor>
+          The fire is the prompt cache. It burns down as the cache ages; every request feeds it. One star is 50,000 tokens held. Green: the next message is cheap · amber: it runs out soon · blue: cold, the next message re-reads everything at full price. The cost is the engine's estimate at list price, not a bill.
+        </Text>
+      </Box>
+    )
+  })
+}
