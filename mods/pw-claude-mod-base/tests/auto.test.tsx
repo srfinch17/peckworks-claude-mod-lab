@@ -100,3 +100,41 @@ test('/wrapup and the two buttons each send their message once', async ($, on) =
   expect(sent).toEqual([PROMPTS.wrapup, PROMPTS.eli5, PROMPTS.wrapup])
   await ui.unmount()
 })
+
+test('an installed update shows a button that opens the helper first, then moves the chat to the background', async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  const did: string[] = []
+
+  world(on, () => ({ isAnswered: true, text: 'ok' }))
+  on('session.version', () => ({ value: { version: '2.1.346' } }))
+  on('command.list', () => ({ value: [] }))
+  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: 'C:/mod', CLAUDE_CODE_SESSION_ID: 'abc', CLAUDE_PROJECT_DIR: 'C:/repo' } }))
+  on('process.run', (_, e) => {
+    did.push(e.argv.join(' '))
+
+    return { value: { exitCode: 0, stdout: '2.1.347 (Claude Code)', stderr: '' } as never }
+  })
+  on('command.run', { command: 'background' }, () => {
+    did.push('/background')
+
+    return { text: '' }
+  })
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clock.advance(6000)
+
+  const ui = await $.ui.mount({
+    plugin: 'pw-claude-mod-base',
+    component: 'AbovePrompt',
+    requestId: 'band',
+    surface: 'desktop',
+    props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 5, bodyColumns: 120, scroll: { offset: 0, bodyRows: 5 }, view: {} },
+  })
+
+  expect((await ui.find({ key: 'band-update' }))?.props.label).toBe('⇧ Update to 2.1.347')
+  await ui.press({ key: 'band-update' })
+  expect(did).toHaveLength(3)
+  expect(did[1]).toMatch(/reattach\.ps1 -SessionId abc/)
+  expect(did[2]).toBe('/background')
+  await ui.unmount()
+})

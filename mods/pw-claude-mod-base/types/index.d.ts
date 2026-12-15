@@ -22,6 +22,8 @@ export type Scene = {
   logsLeft: number
   /** The cache was fed by a button in the last 20 seconds. */
   isFresh: boolean
+  /** The installed Claude Code version when this session runs another one; null when they match. */
+  update: string | null
   /** What the little Claudes have to say about it. */
   quip: string
 }

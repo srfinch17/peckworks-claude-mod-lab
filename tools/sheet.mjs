@@ -19,7 +19,7 @@ const cases = {
   'just fed (a log flies in, they cheer)': facts({ cacheLeftMs: HOUR - 3000, fedAt: NOW - 3000 }),
   'warm, 42 min left of an hour': facts({}),
   'warm, Auto on, 2 renewals left, big conversation': facts({ cacheLeftMs: 30 * 60_000, isAuto: true, renewals: 1, contextTokens: 520_000, contextPct: 66, costUsd: 14.5 }),
-  'cooling: 7 min left': facts({ cacheLeftMs: 7 * 60_000 }),
+  'cooling: 7 min left, an update is installed': facts({ cacheLeftMs: 7 * 60_000, update: '2.1.347' }),
   'cooling, 5 minute cache: 45 s left': facts({ cacheLeftMs: 45_000, cacheTtlMs: 300_000, contextTokens: 61_000, contextPct: 8, effort: 'low' }),
   'cold for 12 min': facts({ cacheLeftMs: -12 * 60_000 }),
   'a turn is running, context nearly full': facts({ isBusy: true, contextPct: 91, effort: 'max' }),
@@ -62,7 +62,7 @@ for (const [name, one] of Object.entries(cases)) {
   frames[`${id}n`] = Array.from({ length: 80 }, (_, t) => grid(cells(scene, t, 1), rasterColumns(1)))
   html +=
     `<div><b>${name}</b></div><div class="case"><img width="360" src="data:image/svg+xml;utf8,${encodeURIComponent(svg)}"><div>` +
-    `<div class="term"><pre id="${id}"></pre><div class="rows">${rows}<div style="margin-top:3px">${options(scene.phase, scene.isAuto).map(o => `<span class="b">[ ${o.label} ]</span>`).join('')}</div><div style="color:#777">${hints(scene.phase, scene.isAuto)}</div></div></div>` +
+    `<div class="term"><pre id="${id}"></pre><div class="rows">${rows}<div style="margin-top:3px">${options(scene.phase, scene.isAuto, scene.update).map(o => `<span class="b">[ ${o.label} ]</span>`).join('')}</div><div style="color:#777">${hints(scene.phase, scene.isAuto, scene.update)}</div></div></div>` +
     `<div class="term" style="margin-top:6px;width:max-content"><pre id="${id}n"></pre><span class="small">narrow terminal: one Claude</span></div>` +
     `<div class="small" style="margin-top:6px">${describe(scene)}</div></div></div>`
 }

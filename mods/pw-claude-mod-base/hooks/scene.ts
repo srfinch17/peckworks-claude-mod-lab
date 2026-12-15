@@ -39,6 +39,8 @@ export type Facts = {
   renewals: number
   /** When a button last fed the cache; null if never. */
   fedAt: number | null
+  /** The installed Claude Code version, when this session runs another one. */
+  update?: string | null
 }
 
 /** An hour-long cache is renewed 3 times at most, a five-minute one 12: an abandoned session stops spending. */
@@ -96,6 +98,7 @@ export function look(facts: Facts, now: number): Scene {
     logsLeft: facts.isAuto ? Math.max(0, cap(facts.cacheTtlMs) - facts.renewals) : 0,
     isFresh: (phase === 'warm' || phase === 'cooling') && facts.fedAt !== null && now - facts.fedAt < 20_000,
     // A new line every five minutes, so the words (and the picture) do not churn.
+    update: facts.update ?? null,
     quip: quip(phase, contextPct, Math.floor(now / 300_000)),
   }
 }
@@ -178,7 +181,7 @@ export function bandRows(scene: Scene): Run[][] {
   ]
 }
 
-export type Act = 'feed' | 'auto' | 'compact' | 'eli5' | 'wrapup'
+export type Act = 'feed' | 'auto' | 'compact' | 'eli5' | 'wrapup' | 'update'
 
 /** What the two buttons that talk to Claude send, as the person's own message. */
 export const PROMPTS = {
@@ -195,7 +198,7 @@ export const PROMPTS = {
 } as const
 
 /** The buttons that fit the moment, the one to reach for first. */
-export function options(phase: Phase, isAuto: boolean): { act: Act; label: string; hint: string }[] {
+export function options(phase: Phase, isAuto: boolean, update: string | null = null): { act: Act; label: string; hint: string }[] {
   const auto = {
     act: 'auto' as const,
     label: isAuto ? '↻ Auto: on' : '↻ Auto: off',
@@ -205,6 +208,7 @@ export function options(phase: Phase, isAuto: boolean): { act: Act; label: strin
   const talk = [
     { act: 'eli5' as const, label: '? ELI5', hint: 'explain the last answer simply' },
     { act: 'wrapup' as const, label: '✓ Wrap up', hint: 'save what matters and close out' },
+    ...(update === null ? [] : [{ act: 'update' as const, label: `⇧ Update to ${update}`, hint: 'restart this chat on the new version and reopen it' }]),
   ]
 
   switch (phase) {
@@ -219,8 +223,8 @@ export function options(phase: Phase, isAuto: boolean): { act: Act; label: strin
 }
 
 /** What each button on show will do, said before it is pressed. Each hint leads with its button's icon. */
-export const hints = (phase: Phase, isAuto: boolean) =>
-  options(phase, isAuto)
+export const hints = (phase: Phase, isAuto: boolean, update: string | null = null) =>
+  options(phase, isAuto, update)
     .map(one => `${one.label.slice(0, 1)} ${one.hint}`)
     .join(' · ')
 

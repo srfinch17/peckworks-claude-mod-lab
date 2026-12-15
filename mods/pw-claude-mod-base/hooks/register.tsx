@@ -9,6 +9,7 @@ const PANE = 'pw-base'
 const TITLE = 'PW Base'
 const TICK_MS = 5000
 const FRAME_MS = 200
+const UPDATE_CHECK_MS = 600_000
 // Under this size a cold cache is not worth a word.
 const WORTH_SAYING = 20_000
 // The one message the keep-warm request adds after the conversation. Its reply is thrown away.
@@ -29,6 +30,8 @@ let lastExpiry: number | null = null
 // A feed renews the cache with a request of the mod's own: when it last did, and until when that holds.
 let fedAt: number | null = null
 let fedUntil = 0
+// The installed Claude Code version, when this session runs another one.
+let newVersion: string | null = null
 // The phase the person was last told about; null until the first look after a load, which says nothing.
 let toldPhase: Scene['phase'] | null = null
 // What the terminal's animation repaints: the scene on screen, and where the band drew its grid.
@@ -70,6 +73,7 @@ async function redraw($: EngineInterface): Promise<{ scene: Scene; leftMs: numbe
       isAuto: mine.isAuto,
       renewals: mine.renewals,
       fedAt,
+      update: newVersion,
     },
     now,
   )
@@ -196,6 +200,43 @@ function animate($: EngineInterface) {
   })
 }
 
+// An update lands on disk while the session runs on: compare the two versions.
+async function checkUpdate($: EngineInterface) {
+  const running = (await $.session.version()).version
+  const installed = /^\d+\.\d+\.\d+/.exec((await $.process.run(['claude', '--version'])).stdout)?.[0]
+
+  newVersion = installed === undefined || running.startsWith(installed) ? null : installed
+}
+
+// Restarts this chat on the installed version. Claude Code's own /restart where it has one (macOS, Linux).
+// On Windows: a helper window waits, the chat moves to the background, and the helper restarts and opens it.
+async function restart($: EngineInterface): Promise<string> {
+  try {
+    if ((await $.command.list()).some(one => one.name === 'restart')) {
+      await $.command.run({ command: 'restart' })
+
+      return 'Restarting on the new version.'
+    }
+
+    const env = await $.process.hookEnv()
+    const script = `${env.CLAUDE_PLUGIN_ROOT}/tools/reattach.ps1`
+    const { exitCode, stderr } = await $.process.run([
+      'cmd', '/c', 'start', 'Claude update', 'powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit',
+      '-File', script, '-SessionId', env.CLAUDE_CODE_SESSION_ID ?? '', '-Cwd', env.CLAUDE_PROJECT_DIR ?? '',
+    ])
+
+    if (exitCode !== 0) {
+      return `Could not open the helper window, so nothing was restarted (${stderr.trim()}).`
+    }
+
+    await $.command.run({ command: 'background' })
+
+    return 'Moving this chat to the new version. It reopens in the new window.'
+  } catch (error) {
+    return `The restart did not start (${error instanceof Error ? error.message : String(error)}). This chat is untouched.`
+  }
+}
+
 // What a button, or a word after /pwbase, does. Answers in words.
 async function act($: EngineInterface, what: Act): Promise<string> {
   switch (what) {
@@ -215,6 +256,8 @@ async function act($: EngineInterface, what: Act): Promise<string> {
       await $.command.run({ command: 'compact' })
 
       return 'Compacting: the conversation is being summarized, so every message after this one is small.'
+    case 'update':
+      return restart($)
     case 'eli5':
     case 'wrapup':
       // Not awaited: the call settles only when the message enters, which can be a whole turn away.
@@ -261,6 +304,9 @@ export const register: Register = on => {
     if (!isStarted) {
       isStarted = true
       $.clock.every(TICK_MS, () => void tick($))
+      // No button where the version cannot be read.
+      $.clock.after(100, () => void checkUpdate($).catch(() => undefined))
+      $.clock.every(UPDATE_CHECK_MS, () => void checkUpdate($).catch(() => undefined))
       // The first look runs after this hook returns, so the session's start waits on nothing.
       $.clock.after(200, () => void tick($))
     }
@@ -357,12 +403,12 @@ export const register: Register = on => {
           </Text>
         ))}
         <Box flexDirection="row" gap={1}>
-          {options(scene.phase, scene.isAuto).map(one => (
+          {options(scene.phase, scene.isAuto, scene.update).map(one => (
             <Button key={`band-${one.act}`} variant="primary" label={one.label} onPress={async () => $.ui.toast(await act($, one.act), { timeoutMs: 9000 })} />
           ))}
         </Box>
         <Text dimColor wrap="wrap">
-          {hints(scene.phase, scene.isAuto)}
+          {hints(scene.phase, scene.isAuto, scene.update)}
         </Text>
       </Box>
     )
@@ -398,11 +444,11 @@ export const register: Register = on => {
     const buttons = (
       <Box flexDirection="column">
         <Box flexDirection="row" gap={1}>
-        {options(now.scene?.phase ?? 'none', mine.isAuto).map(one => (
+        {options(now.scene?.phase ?? 'none', mine.isAuto, now.scene?.update).map(one => (
           <Button key={`pane-${one.act}`} variant="primary" label={one.label} onPress={async () => $.ui.toast(await act($, one.act), { timeoutMs: 9000 })} />
         ))}
         </Box>
-        <Text dimColor>{hints(now.scene?.phase ?? 'none', mine.isAuto)}</Text>
+        <Text dimColor>{hints(now.scene?.phase ?? 'none', mine.isAuto, now.scene?.update)}</Text>
       </Box>
     )
 

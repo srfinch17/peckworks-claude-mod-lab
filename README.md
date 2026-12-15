@@ -42,6 +42,11 @@ Buttons, in the band and in the pane:
 - **Wrap up**: asks Claude to close out the session: save at most three things worth keeping, fix notes
   that proved wrong, write the next step. Also a normal message. `/wrapup` does the same. The wording is
   `PROMPTS` in `hooks/scene.ts`.
+- **Update**: shows only when a newer Claude Code is installed than the one this chat runs. It restarts
+  the chat on the new version. On macOS and Linux that is Claude Code's own `/restart`. On Windows it
+  opens a new window, moves the chat to the background (`/background`), restarts it there
+  (`claude respawn`) and opens it in the new window. Other chats are left alone. The folder must be one
+  you have trusted, or Claude Code refuses to run it in the background.
 
 The command is `/pwbase`, with one word after it: `now` (keep warm), `auto` (auto on or
 off), `big` (the full pane), `hide` (the band off or on; this one choice is remembered across sessions).
