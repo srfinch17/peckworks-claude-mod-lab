@@ -94,11 +94,11 @@ test('the terminal grid is the size it says, and it moves', () => {
 })
 
 test('the options fit the moment', () => {
-  expect(options('cooling', false).map(one => one.label)).toEqual(['+ Keep warm', '↻ Auto: off', '▼ Compact'])
-  expect(options('cold', true).map(one => one.act)).toEqual(['compact', 'feed', 'auto'])
+  expect(options('cooling', false).map(one => one.label)).toEqual(['+ Keep warm', '↻ Auto: off', '▼ Compact', '? ELI5', '✓ Wrap up'])
+  expect(options('cold', true).map(one => one.act)).toEqual(['compact', 'feed', 'auto', 'eli5', 'wrapup'])
   expect(options('working', true).map(one => one.label)).toEqual(['↻ Auto: on'])
   // Every button says what it will do, and the hint line names each by its icon.
-  expect(hints('cooling', false)).toBe('+ renew the cache now (small token cost) · ↻ renew it for me before it expires (a few times, then stops) · ▼ summarize the conversation so it is smaller')
+  expect(hints('cooling', false)).toBe('+ renew the cache now, small cost · ↻ renew it for me, a few times · ▼ summarize the chat to shrink it · ? explain the last answer simply · ✓ save what matters and close out')
   expect(hints('cold', true)).toMatch(/full price.*stop renewing/)
 })
 
@@ -127,7 +127,7 @@ test('the band shows the figures and the buttons, with the Claudes on a terminal
 
     expect((await ui.find({ type: 'Text', text: /cache COOLING/ }))?.text).toMatch(/context ████░░░░░░ 42% · cost ~\$1\.23/)
     expect((await ui.find({ type: 'Text', text: /thinking high/ }))?.text).toMatch(/^fable-5-2 · thinking high/)
-    expect((await ui.findAll({ type: 'Button' })).map(one => one.props.label)).toEqual(['+ Keep warm', '↻ Auto: off', '▼ Compact'])
+    expect((await ui.findAll({ type: 'Button' })).map(one => one.props.label)).toEqual(['+ Keep warm', '↻ Auto: off', '▼ Compact', '? ELI5', '✓ Wrap up'])
     expect((await ui.find({ type: 'Text', text: /renew the cache now/ }))?.text).toBe(hints('cooling', false))
     expect((await ui.findAll({ type: 'Raster' })).length).toBe(surface === 'terminal' ? 1 : 0)
     await ui.unmount()
@@ -156,7 +156,7 @@ test('the pane is the picture alone as a widget, picture and buttons docked, wor
   const docked = await $.ui.mount({ ...PANE, surface: 'desktop' })
 
   expect(await docked.find({ type: 'Svg' })).toBeDefined()
-  expect(await docked.findAll({ type: 'Button' })).toHaveLength(3)
+  expect(await docked.findAll({ type: 'Button' })).toHaveLength(5)
   await docked.unmount()
 
   const terminal = await $.ui.mount({ ...PANE, surface: 'terminal' })

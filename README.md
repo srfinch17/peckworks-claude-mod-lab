@@ -38,6 +38,10 @@ Buttons, in the band and in the pane:
   on, and it stops after 3 renewals on an hour-long cache (12 on a five-minute one) with no
   message from you, so a forgotten session stops spending.
 - **Compact**: runs `/compact`.
+- **ELI5**: asks Claude to explain its last answer again in plain English. A normal message, so it uses tokens.
+- **Wrap up**: asks Claude to close out the session: save at most three things worth keeping, fix notes
+  that proved wrong, write the next step. Also a normal message. `/wrapup` does the same. The wording is
+  `PROMPTS` in `hooks/scene.ts`.
 
 The command is `/pwbase`, with one word after it: `now` (keep warm), `auto` (auto on or
 off), `big` (the full pane), `hide` (the band off or on; this one choice is remembered across sessions).

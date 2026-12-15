@@ -46,6 +46,8 @@ Then add the mod to `.claude-plugin/marketplace.json` and give it a README secti
   A plain function that returns `next(e)` is a type error.
 
 **Surfaces**
+- `$.prompt.submit` is refused inside a `command.run` hook (it would wait on itself). Answer the command,
+  then send from `$.clock.after`. A button's press may send directly.
 - Text colours take hex strings (`color="#3ddc84"`) on the terminal and the desktop app alike. Keep one
   palette in `scene.ts` and give the band coloured runs from it, so the band and the picture agree.
 - A terminal draws no SVG. Pixels there are ONE `Raster` (cells: base64 of little-endian u32

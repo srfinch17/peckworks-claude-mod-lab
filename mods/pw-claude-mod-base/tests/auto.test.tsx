@@ -2,6 +2,8 @@
 import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
+import { PROMPTS } from '../hooks/scene'
+
 const NOW = 1_800_000_000_000
 const FIVE_MIN = 300_000
 
@@ -63,4 +65,38 @@ test('a keep-warm request that fails turns Auto off instead of trying again ever
 
   // Pressed by hand, the reason is said.
   expect(JSON.stringify(await $.command.run({ command: 'pwbase', args: 'now' } as never))).toMatch(/Keep warm failed/)
+})
+
+test('/wrapup and the two buttons each send their message once', async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+
+  world(on, () => ({ isAnswered: true, text: 'ok' }))
+
+  const sent: unknown[] = []
+
+  on('prompt.submit', (_, e) => {
+    sent.push(e.text)
+
+    return { text: e.text }
+  })
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.command.run({ command: 'wrapup', args: '' } as never)
+  // The message goes out just after the command has answered.
+  await clock.advance(1000)
+  expect(sent).toEqual([PROMPTS.wrapup])
+
+  const ui = await $.ui.mount({
+    plugin: 'pw-claude-mod-base',
+    component: 'AbovePrompt',
+    requestId: 'band',
+    surface: 'desktop',
+    props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 5, bodyColumns: 120, scroll: { offset: 0, bodyRows: 5 }, view: {} },
+  })
+
+  await ui.press({ key: 'band-eli5' })
+  await ui.press({ key: 'band-wrapup' })
+  await clock.advance(1000)
+  expect(sent).toEqual([PROMPTS.wrapup, PROMPTS.eli5, PROMPTS.wrapup])
+  await ui.unmount()
 })

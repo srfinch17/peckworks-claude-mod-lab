@@ -178,23 +178,41 @@ export function bandRows(scene: Scene): Run[][] {
   ]
 }
 
-export type Act = 'feed' | 'auto' | 'compact'
+export type Act = 'feed' | 'auto' | 'compact' | 'eli5' | 'wrapup'
+
+/** What the two buttons that talk to Claude send, as the person's own message. */
+export const PROMPTS = {
+  eli5: 'ELI5 your last answer. Plain English, one idea at a time, and say what any jargon means.',
+  wrapup: [
+    'Close out this session.',
+    '- Save only what would change what you do next time: 3 items at most, and "nothing" is a fine answer.',
+    '- If a mistake happened twice, propose an automatic guard, not a note.',
+    '- Fix or delete any saved note this session proved wrong.',
+    '- Update CLAUDE.md only if a rule or a command changed.',
+    '- If work is unfinished, write down the next step.',
+    'Finish with an awesome little animated Claude guy summary.',
+  ].join('\n'),
+} as const
 
 /** The buttons that fit the moment, the one to reach for first. */
 export function options(phase: Phase, isAuto: boolean): { act: Act; label: string; hint: string }[] {
   const auto = {
     act: 'auto' as const,
     label: isAuto ? '↻ Auto: on' : '↻ Auto: off',
-    hint: isAuto ? 'stop renewing it for me' : 'renew it for me before it expires (a few times, then stops)',
+    hint: isAuto ? 'stop renewing it for me' : 'renew it for me, a few times',
   }
-  const compact = 'summarize the conversation so it is smaller'
+  const compact = 'summarize the chat to shrink it'
+  const talk = [
+    { act: 'eli5' as const, label: '? ELI5', hint: 'explain the last answer simply' },
+    { act: 'wrapup' as const, label: '✓ Wrap up', hint: 'save what matters and close out' },
+  ]
 
   switch (phase) {
     case 'cold':
-      return [{ act: 'compact', label: '▼ Compact first', hint: compact }, { act: 'feed', label: '+ Relight', hint: 'rewrite the cache now, at full price' }, auto]
+      return [{ act: 'compact', label: '▼ Compact first', hint: compact }, { act: 'feed', label: '+ Relight', hint: 'rewrite the cache now, at full price' }, auto, ...talk]
     case 'warm':
     case 'cooling':
-      return [{ act: 'feed', label: '+ Keep warm', hint: 'renew the cache now (small token cost)' }, auto, { act: 'compact', label: '▼ Compact', hint: compact }]
+      return [{ act: 'feed', label: '+ Keep warm', hint: 'renew the cache now, small cost' }, auto, { act: 'compact', label: '▼ Compact', hint: compact }, ...talk]
     default:
       return [auto]
   }

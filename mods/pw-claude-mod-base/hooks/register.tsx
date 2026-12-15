@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Prefs, Scene, View } from '../types'
-import { bandRows, cap, cells, describe, drawScene, hints, look, options, RASTER_ROWS, rasterColumns, thousands } from './scene'
+import { bandRows, cap, cells, describe, drawScene, hints, look, options, PROMPTS, RASTER_ROWS, rasterColumns, thousands } from './scene'
 import type { Act } from './scene'
 
 const PANE = 'pw-base'
@@ -215,6 +215,14 @@ async function act($: EngineInterface, what: Act): Promise<string> {
       await $.command.run({ command: 'compact' })
 
       return 'Compacting: the conversation is being summarized, so every message after this one is small.'
+    case 'eli5':
+    case 'wrapup':
+      // Not awaited: the call settles only when the message enters, which can be a whole turn away.
+      void $.prompt
+        .submit({ text: PROMPTS[what], asUser: true, consent: what === 'eli5' ? 'Pressed ELI5' : 'Asked to wrap up' })
+        .catch(error => $.ui.toast(`Could not send it (${error instanceof Error ? error.message : String(error)}).`))
+
+      return what === 'eli5' ? 'Asked Claude to explain the last answer simply.' : 'Asked Claude to close out the session.'
   }
 }
 
@@ -227,6 +235,10 @@ export const register: Register = on => {
       name: 'pwbase',
       description: 'Little Claudes by the cache campfire: show it (big), keep the cache warm (now), auto keep-warm on or off (auto), hide or show the band (hide)',
       argumentHint: '[now|auto|big|hide]',
+    })
+    await $.command.register({
+      name: 'wrapup',
+      description: 'Close out the session: save at most 3 things worth keeping, fix wrong notes, write the next step',
     })
 
     // A reload starts the module's own variables over, mid-turn too: ask the engine what is true.
@@ -280,6 +292,13 @@ export const register: Register = on => {
     await redraw($)
 
     return { text: `${(await read($, view)).alt} Auto is ${(await read($, prefs)).isAuto ? 'on' : 'off'}. Words after /pwbase: now, auto, big, hide.` }
+  })
+
+  // Sent just after the command has answered: the engine refuses a message from inside a command, which would wait on itself.
+  on('command.run', { command: 'wrapup' }, async $ => {
+    $.clock.after(50, () => void act($, 'wrapup'))
+
+    return { text: 'Closing out the session.' }
   })
 
   // A message from the person: Auto may renew its few times again.
@@ -342,7 +361,7 @@ export const register: Register = on => {
             <Button key={`band-${one.act}`} variant="primary" label={one.label} onPress={async () => $.ui.toast(await act($, one.act), { timeoutMs: 9000 })} />
           ))}
         </Box>
-        <Text dimColor wrap="truncate-end">
+        <Text dimColor wrap="wrap">
           {hints(scene.phase, scene.isAuto)}
         </Text>
       </Box>
