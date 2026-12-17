@@ -16,7 +16,7 @@ What it shows:
 |---|---|
 | Model | the session's model, as `/model` names it |
 | Thinking | the thinking level of the last request (`--` before the first) |
-| Context | how full the context window is, as a meter and a percentage |
+| Context | how full the context is, as a meter and a percentage of the limit that applies: the model's window, or a smaller compaction window when you have set one (`35% of 400k`) |
 | Week | how much of the account's seven-day usage window is used (`--` when the account reports none) |
 | Cost | the engine's estimate for the session at list price. Not a bill |
 | Cache | warm, cooling (the last fifth of its life), cold, or in use, with the time left |

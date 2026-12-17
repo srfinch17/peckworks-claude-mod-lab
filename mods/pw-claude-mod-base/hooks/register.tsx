@@ -38,6 +38,10 @@ let toldPhase: Scene['phase'] | null = null
 let shown: Scene | null = null
 let band: { id: string; dudes: number } | null = null
 let frame = 0
+// The window the context is measured against: the model's, or a smaller one the person set for compaction.
+// Asked for once a minute: the engine's plain figures measure against the model's window alone.
+let contextLimit: number | null = null
+let looks = 0
 // The width the row under the prompt was last given. Something beside the prompt (a /buddy pet) takes its room from that row.
 let statusColumns: number | null = null
 // The band's width less the row's, from which something is taken to be beside the prompt.
@@ -67,7 +71,9 @@ async function redraw($: EngineInterface): Promise<{ scene: Scene; leftMs: numbe
     {
       model: await $.session.model(),
       effort,
-      contextPct: usage.context.percent ?? null,
+      // Against the limit that applies: a context at 140k of a 400k compaction window is 35% full, not 14%.
+      contextPct: contextLimit !== null && usage.context.tokens !== undefined ? (usage.context.tokens / contextLimit) * 100 : (usage.context.percent ?? null),
+      contextLimit: contextLimit ?? usage.context.window,
       contextTokens: usage.context.tokens ?? null,
       costUsd: usage.cost?.usd ?? null,
       // An account may report no seven-day window, or no list at all.
@@ -157,6 +163,11 @@ async function tick($: EngineInterface) {
   isTicking = true
 
   try {
+    // summary is worked out on this machine: it sends no request.
+    if (looks++ % 12 === 0) {
+      contextLimit = (await $.session.usage({ breakdown: 'summary' }).catch(() => null))?.context.breakdown?.rawMaxTokens ?? contextLimit
+    }
+
     const { scene, leftMs, ttlMs } = await redraw($)
     const mine = await read($, prefs)
     const isCovered = mine.isAuto && mine.renewals < cap(ttlMs)

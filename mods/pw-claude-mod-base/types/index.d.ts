@@ -15,6 +15,8 @@ export type Scene = {
   effort: string
   /** How full the context window is, 0 to 100; null before the first reply. */
   contextPct: number | null
+  /** The window that percentage is of, in tokens; null or absent when unknown. */
+  contextLimit?: number | null
   /** The session's estimated cost in US dollars; null where the host keeps none. */
   costUsd: number | null
   /** How much of the account's seven-day usage window is used, 0 to 100; null when it reports none, absent in a scene an older version stored. */

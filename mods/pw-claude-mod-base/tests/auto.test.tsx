@@ -9,7 +9,7 @@ const FIVE_MIN = 300_000
 
 // Stands in for the engine beneath the mod: a five-minute cache that the session itself never
 // renews, and a keep-warm request answered by `fork`. Gives back how many requests went out.
-function world(on: On, fork: () => unknown, rateLimits: { kind: string; percentUsed: number }[] = []) {
+function world(on: On, fork: () => unknown, rateLimits: { kind: string; percentUsed: number }[] = [], limit?: number) {
   const sent = { count: 0 }
 
   mock.store(on)
@@ -18,7 +18,7 @@ function world(on: On, fork: () => unknown, rateLimits: { kind: string; percentU
   on('session.info', () => ({ value: { transcriptPath: '' } }))
   on('session.model', () => ({ value: 'claude-fable-5-2' }))
   on('session.usage', () => ({
-    value: { startedAt: NOW, context: { window: 1_000_000, tokens: 300_000, percent: 30 }, rateLimits, promptCache: { isWarm: true, expiresAt: NOW + FIVE_MIN, ttl: '5m' as const } },
+    value: { startedAt: NOW, context: { window: 1_000_000, tokens: 300_000, percent: 30, ...(limit === undefined ? {} : { breakdown: { rawMaxTokens: limit } as never }) }, rateLimits, promptCache: { isWarm: true, expiresAt: NOW + FIVE_MIN, ttl: '5m' as const } },
   }))
   on('ui.toast', () => ({ value: undefined }))
   on('model.fork', () => {
@@ -54,7 +54,7 @@ test('Auto renews a five-minute cache 12 times with no message from the person, 
 test('the week figure is the seven-day window the engine reports, not the five-hour one', async ($, on) => {
   const clock = mock.clock(on, { now: NOW })
 
-  world(on, () => ({ isAnswered: true, text: 'ok' }), [{ kind: 'five_hour', percentUsed: 80 }, { kind: 'seven_day', percentUsed: 41.6 }])
+  world(on, () => ({ isAnswered: true, text: 'ok' }), [{ kind: 'five_hour', percentUsed: 80 }, { kind: 'seven_day', percentUsed: 41.6 }], 400_000)
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   // The first look runs 200 ms after the start.
@@ -69,6 +69,8 @@ test('the week figure is the seven-day window the engine reports, not the five-h
   })
 
   expect((await ui.find({ type: 'Text', text: /week/ }))?.text).toMatch(/◷ week ████░░░░░░ 42%$/)
+  // The context is measured against the compaction window the person set, not the model's million: 300k of 400k.
+  expect((await ui.find({ type: 'Text', text: /context/ }))?.text).toMatch(/▦ context ████████░░ 75% of 400k · /)
   await ui.unmount()
 })
 

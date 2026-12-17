@@ -28,6 +28,8 @@ export type Facts = {
   effort: string | null
   contextPct: number | null
   contextTokens: number | null
+  /** The window the context is measured against, in tokens: the model's, or a smaller compaction window. */
+  contextLimit?: number | null
   costUsd: number | null
   /** How much of the account's seven-day usage window is used, 0 to 100; null or absent when the account reports none. */
   weekPct?: number | null
@@ -95,6 +97,7 @@ export function look(facts: Facts, now: number): Scene {
     model: facts.model.replace(/^claude-/, '').slice(0, 18) || '--',
     effort: facts.effort ?? '--',
     contextPct,
+    contextLimit: facts.contextLimit ?? null,
     costUsd: facts.costUsd === null ? null : Math.round(facts.costUsd * 100) / 100,
     weekPct: facts.weekPct == null ? null : Math.round(facts.weekPct),
     isAuto: facts.isAuto,
@@ -187,7 +190,7 @@ function figures(scene: Scene) {
     model: runs({ text: '◆ ', color: CLAUDE }, { text: scene.model, color: CLAUDE, isBold: true }),
     effort: runs({ text: '✦ ', color: effortColor }, { text: 'thinking ', isDim: true }, { text: scene.effort, color: effortColor }),
     quip: runs({ text: `“${scene.quip}”`, isDim: true, isItalic: true }),
-    context: runs({ text: '▦ ', color: heatAt(scene.contextPct) }, { text: 'context ', isDim: true }, ...heatBar(scene.contextPct), { text: ` ${contextWords(scene)}`, color: heatAt(scene.contextPct) }),
+    context: runs({ text: '▦ ', color: heatAt(scene.contextPct) }, { text: 'context ', isDim: true }, ...heatBar(scene.contextPct), { text: ` ${contextWords(scene)}`, color: heatAt(scene.contextPct) }, ...(scene.contextLimit ? [{ text: ` of ${scene.contextLimit >= 1_000_000 ? `${Math.round(scene.contextLimit / 100_000) / 10}M` : thousands(scene.contextLimit)}`, isDim: true } as Run] : [])),
     week: runs({ text: '◷ ', color: heatAt(week) }, { text: 'week ', isDim: true }, ...(week === null ? [{ text: '--', isDim: true } as Run] : [...heatBar(week), { text: ` ${week}%`, color: heatAt(week) }])),
     cache: runs({ text: `${CACHE_SIGN[scene.phase]} `, color: phaseColor }, { text: 'cache ', isDim: true }, { text: cacheWords(scene), color: phaseColor, isBold: true }),
     // The sign is the currency, so the figure does not say it twice.
