@@ -6,9 +6,11 @@ a band above the prompt, a side panel, a slash command, a hook on tool calls.
 ## Layout
 
 - `mods/<name>/`: one folder a mod (`.claude-plugin/plugin.json`, `hooks/`, `types/`, `tests/`).
+- `mods/pw-theme-lab/`: not a mod but a plugin of themes (`themes/`, written by `lab/build.mjs`, never by hand), a skill (`skills/theme/`) and the lab that makes them (`lab/`). After a change to `lab/`: `node mods/pw-theme-lab/lab/build.mjs`.
 - `mods/pw-claude-mod-base/`: the base mod. Copy its shape for a new one (see the skill below).
 - `.claude-plugin/marketplace.json`: one entry a mod, so the repo installs as a marketplace.
 - `tools/check.mjs`: type check + `claude plugin validate` + `claude plugin test`, every mod.
+- `gallery/`: the parts gallery, a page that runs the base mod's own `scene.ts` beside a pretend session. `page.js` acts out what a press does, with words copied from `register.tsx`: change one, change the other. After a change to either: `node gallery/build.mjs`, then open `gallery/index.html`.
 - `tools/sheet.mjs`: draws the base mod in made-up states to `sheet.html` (open it, no server).
 - `tools/try.mjs`: copies the mods into a session's hot-load folder.
 - `.githooks/pre-commit`: runs the check before every commit (`git config core.hooksPath .githooks`, once a clone).

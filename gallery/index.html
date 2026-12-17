@@ -1,0 +1,1312 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mod parts gallery</title>
+<style>/* The mod's own colours: ink, text, dim, Claude orange. */
+:root { --ink: #060b14; --term: #0c0c0c; --text: #cfe6f5; --dim: #86a5b8; --claude: #d97757; --line: #12324a; --card: #0a121e; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--ink); color: var(--text); font: 13px/1.45 "Cascadia Mono", "Cascadia Code", Consolas, Menlo, monospace; }
+header { display: flex; align-items: baseline; gap: 16px; padding: 12px 20px 8px; flex-wrap: wrap; }
+h1 { margin: 0; font-size: 18px; letter-spacing: 3px; color: var(--claude); }
+header p { margin: 0; color: var(--dim); }
+.d { color: var(--dim); }
+button { font: inherit; cursor: pointer; }
+
+/* The pretend session stays in view while the parts scroll under it. */
+#term { position: sticky; top: 0; z-index: 2; margin: 0 20px; padding: 8px 12px 6px; background: var(--term); border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 10px 24px #000a; }
+#term.narrow { max-width: 620px; }
+#log { height: 6.6em; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+#log div { white-space: pre-wrap; overflow: hidden; max-height: 4.4em; flex-shrink: 0; }
+#log .you { color: var(--text); background: #ffffff10; padding: 0 6px; }
+#log .claude::before { content: "\25CF  "; color: var(--claude); }
+#log .note { color: var(--dim); font-style: italic; }
+#toast { min-height: 1.45em; color: #ffd23a; }
+#toast:not(:empty)::before { content: "\25B8  toast: "; color: var(--dim); }
+#band { display: flex; gap: 16px; align-items: flex-start; min-height: 4.3em; }
+#band > div { min-width: 0; }
+#bandrows div, #hint, #mine div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.raster { margin: 0; font-size: 14px; line-height: 1.17; letter-spacing: 0; }
+.btn { background: none; border: 0; padding: 0 2px; color: var(--text); font-weight: 700; }
+.btn::before { content: "[ "; color: var(--claude); }
+.btn::after { content: " ]"; color: var(--claude); }
+.btn:hover, .btn:focus-visible { background: var(--claude); color: var(--ink); outline: none; }
+#buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+#prompt { display: flex; gap: 8px; margin: 4px 0; padding: 3px 8px; border: 1px solid #3a4a5a; border-radius: 6px; }
+#prompt span { color: var(--claude); }
+#say { flex: 1; background: none; border: 0; outline: 0; color: var(--text); font: inherit; }
+#status { display: flex; gap: 14px; align-items: flex-start; }
+#mine { margin-left: auto; text-align: right; }
+#term.narrow #status { flex-direction: column; gap: 0; }
+#term.narrow #mine { margin-left: 0; text-align: left; }
+#pet { margin: 0; color: #c9a27a; line-height: 1.1; }
+#pet:empty { display: none; }
+
+#knobs { display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; padding: 10px 20px 2px; }
+#knobset { display: contents; }
+.set { display: inline-flex; gap: 4px; align-items: center; }
+.knob { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 2px 8px; }
+.knob:hover { border-color: var(--claude); }
+.knob.on { background: var(--claude); border-color: var(--claude); color: var(--ink); font-weight: 700; }
+
+#parts { padding: 4px 20px 60px; }
+#parts h2 { margin: 22px 0 8px; font-size: 11px; letter-spacing: 2px; color: var(--dim); text-transform: uppercase; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(430px, 1fr)); gap: 14px; align-items: start; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px; min-width: 0; }
+.card h3 { margin: 0 0 8px; font-size: 14px; color: var(--claude); }
+.demo { background: var(--term); border: 1px solid var(--line); border-radius: 7px; padding: 10px; margin-bottom: 10px; overflow-x: auto; }
+.card p { margin: 0 0 7px; }
+.card p b { color: var(--dim); font-weight: 400; text-transform: uppercase; font-size: 10.5px; letter-spacing: 1.5px; display: block; }
+.uses { display: flex; gap: 5px; flex-wrap: wrap; }
+.uses code { border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; color: #7fb4e6; font: inherit; font-size: 11.5px; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px 16px; }
+.shots figure { margin: 0; }
+.shots figcaption { color: var(--dim); font-size: 11.5px; margin-top: 3px; }
+.shots figcaption b { color: var(--text); }
+.line { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; align-items: baseline; margin-bottom: 6px; }
+.line small { color: var(--dim); font-size: 11.5px; }
+.line small code { color: #7fb4e6; font: inherit; }
+.demo input[type=range] { width: 100%; accent-color: var(--claude); }
+.demo svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+#fail { background: #5d1010; color: #fff; padding: 6px 20px; }
+</style>
+<header>
+  <h1>MOD PARTS</h1>
+  <p>Every part of pw-claude-mod-base, drawn by the mod's own code. The session below is pretend: nothing here talks to Claude or costs anything.</p>
+</header>
+<section id="term" aria-label="A pretend session">
+  <div id="log" aria-live="polite"></div>
+  <div id="toast" role="status"></div>
+  <div id="band"><pre id="dudes" class="raster" aria-hidden="true"></pre><div><div id="bandrows"></div><div id="buttons"></div><div id="hint" class="d"></div></div></div>
+  <form id="prompt"><span>&#10095;</span><input id="say" autocomplete="off" aria-label="Type to the pretend session" placeholder="Type a message, or /pwbase now, /pwbase auto, /pwbase big, /pwbase hide, /wrapup"></form>
+  <div id="status"><div id="own" class="d">cwd: repos\my-project<br>&#9095; main<br>&#9205;&#9205; auto mode on</div><div id="mine"></div><pre id="pet" aria-hidden="true"></pre></div>
+</section>
+<nav id="knobs"><span id="knobset"></span><span id="clock" class="d"></span></nav>
+<main id="parts"></main>
+<script>
+const M = (() => {
+// The scene: the prompt cache as a campfire with little Claudes around it, plus the session's figures.
+// Pure: no engine calls, time comes in as an argument.
+//
+//   Facts (what the hooks read)  ->  Scene (what is true now)  ->  an SVG (apps) or a cell grid (terminal)
+//
+// The SVG moves by itself. Its flame burns down through the cache's whole lifetime inside one
+// picture (a CSS animation as long as the lifetime, started part-way in), so a new picture is
+// only needed when the words on it change. The terminal grid is repainted frame by frame.
+
+                                            
+
+const GREEN = '#3ddc84' // warm: the next message is cheap
+const AMBER = '#ffb000' // cooling: it runs out soon
+const RED = '#ff5d5d' // nearly full
+const ICE = '#7fb4e6' // cold: the next message re-reads everything
+const CYAN = '#00c8e6' // in use right now
+const CLAUDE = '#d97757' // the mascot's own orange
+const CHILLY = '#b9836f' // a Claude getting cold
+const FROZEN = '#6d87a6' // a Claude by a dead fire
+const INK = '#060b14'
+const TEXT = '#cfe6f5'
+const DIM = '#86a5b8'
+
+/** What the hooks read from the engine, unrounded. */
+                     
+               
+                                                          
+                       
+                           
+                              
+                                                                                                            
+                              
+                        
+                                                                                                                          
+                         
+                                                                                                   
+                            
+                    
+                                                                                 
+                              
+                 
+                 
+                  
+                                                         
+                      
+                                                                               
+                        
+ 
+
+/** An hour-long cache is renewed 3 times at most, a five-minute one 12: an abandoned session stops spending. */
+const cap = (ttlMs        ) => (ttlMs >= 3_600_000 ? 3 : 12)
+
+/** Under this much left the cache counts as cooling: a fifth of its lifetime, and at least a minute. */
+const coolingMs = (ttlMs        ) => Math.max(60_000, ttlMs * 0.2)
+
+const QUIPS                                               = {
+  none: ['nobody has said anything yet', 'we brought marshmallows', 'just vibing until you type'],
+  working: ['typing with all four legs', 'do not tap the glass', 'we are on it, boss', 'big thoughts, tiny arms'],
+  warm: ['toasty', 'living our best cached life', 'this is fine, and for once it is', 'snacks are out, cache is warm'],
+  cooling: ['uh, boss? it is getting chilly', 'somebody toss a log', 'we can see our breath', 'not to alarm you, but: the fire'],
+  cold: ['brr. we live here now', 'the fire is out. send soup', 'frozen solid, still cute', 'we told you about the log'],
+  stuffed: ['context is stuffed. we ate the whole thing', 'compact before we pop', 'one more file and we burst'],
+}
+
+function quip(phase       , contextPct               , turn        )         {
+  const list = QUIPS[phase !== 'cold' && (contextPct ?? 0) >= 85 ? 'stuffed' : phase]
+
+  return list[turn % list.length] ?? ''
+}
+
+function look(facts       , now        )        {
+  const ttlSec = Math.round(facts.cacheTtlMs / 1000)
+  const left = facts.cacheLeftMs
+  let phase        = 'none'
+  let leftSec = 0
+  let coldMin = 0
+
+  if (facts.isBusy) {
+    phase = 'working'
+    leftSec = ttlSec
+  } else if (left !== null && left <= 0) {
+    phase = 'cold'
+    coldMin = Math.min(999, Math.floor(-left / 60_000))
+  } else if (left !== null) {
+    phase = left < coolingMs(facts.cacheTtlMs) ? 'cooling' : 'warm'
+    leftSec = Math.min(ttlSec, left > 120_000 ? Math.floor(left / 60_000) * 60 : Math.ceil(left / 15_000) * 15)
+  }
+
+  const contextPct = facts.contextPct === null ? null : Math.max(0, Math.min(100, Math.round(facts.contextPct)))
+
+  return {
+    phase,
+    leftSec,
+    coldMin,
+    ttlSec,
+    tokens: facts.recacheTokens ?? facts.contextTokens ?? 0,
+    model: facts.model.replace(/^claude-/, '').slice(0, 18) || '--',
+    effort: facts.effort ?? '--',
+    contextPct,
+    contextLimit: facts.contextLimit ?? null,
+    costUsd: facts.costUsd === null ? null : Math.round(facts.costUsd * 100) / 100,
+    weekPct: facts.weekPct == null ? null : Math.round(facts.weekPct),
+    isAuto: facts.isAuto,
+    logsLeft: facts.isAuto ? Math.max(0, cap(facts.cacheTtlMs) - facts.renewals) : 0,
+    isFresh: (phase === 'warm' || phase === 'cooling') && facts.fedAt !== null && now - facts.fedAt < 20_000,
+    // A new line every five minutes, so the words (and the picture) do not churn.
+    update: facts.update ?? null,
+    quip: quip(phase, contextPct, Math.floor(now / 300_000)),
+  }
+}
+
+const thousands = (count        ) => (count < 1000 ? `${count}` : `${Math.round(count / 1000)}k`)
+
+/** The cost is the engine's estimate at list price, never the bill. */
+const costWords = (scene       ) => (scene.costUsd === null ? '--' : `~$${scene.costUsd.toFixed(2)}`)
+
+const contextWords = (scene       ) => (scene.contextPct === null ? '--' : `${scene.contextPct}%`)
+
+/** "42 min", "75 s", "12 min ago". */
+function leftWords(scene       )         {
+  switch (scene.phase) {
+    case 'none':
+      return 'not lit'
+    case 'working':
+      return 'in use'
+    case 'cold':
+      return scene.coldMin < 1 ? 'just now' : `${scene.coldMin} min ago`
+    default:
+      return scene.leftSec > 120 ? `${scene.leftSec / 60} min` : `${scene.leftSec} s`
+  }
+}
+
+/** "WARM · 42 min left": the cache in a few words. */
+function cacheWords(scene       )         {
+  switch (scene.phase) {
+    case 'none':
+      return 'NOT LIT YET'
+    case 'working':
+      return 'IN USE'
+    case 'cold':
+      return `COLD · ran out ${leftWords(scene)}`
+    default:
+      return `${scene.phase === 'warm' ? 'WARM' : 'COOLING'} · ${leftWords(scene)} left`
+  }
+}
+
+/** A text meter: "████░░░░░░". */
+function bar(pct               , width        )         {
+  const full = Math.round(((pct ?? 0) / 100) * width)
+
+  return '█'.repeat(full) + '░'.repeat(width - full)
+}
+
+/** One run of text in the band: a value in its own colour, or a dim label. */
+                                                                                                
+
+// Colour carries meaning, the same in the band as in the picture.
+const PHASE_COLOR = { none: DIM, working: CYAN, warm: GREEN, cooling: AMBER, cold: ICE }         
+const EFFORT_COLOR                         = { low: '#8fd3a8', medium: CYAN, high: '#b48cff', xhigh: '#ff6ad5', max: '#ff6ad5' }
+const GOLD = '#ffd23a'
+/** Green with room to spare, amber from 60%, red from 85%. */
+const pctColor = (pct                           ) => ((pct ?? 0) >= 85 ? RED : (pct ?? 0) >= 60 ? AMBER : GREEN)
+const fullColor = (scene       ) => pctColor(scene.contextPct)
+// One small sign a figure, in the figure's own colour. The cache's sign is a triangle: filled while warm, hollow while cooling.
+const CACHE_SIGN = { none: '○', working: '◉', warm: '▲', cooling: '△', cold: '✻' }         
+
+const MONEY = '#6fcf7c' // money is green
+// A meter that fills toward a limit runs cool to hot: each cell has its own colour, so the bar's far end shows the heat.
+const HEAT = ['#3ddc84', '#62df78', '#8fe36a', '#c0e458', '#f0df4a', '#ffc53d', '#ffa23a', '#ff7f3f', '#ff5d4d', '#ff3b5c']         
+const heatCells = (pct                           ) => Math.max(0, Math.min(HEAT.length, Math.round(((pct ?? 0) / 100) * HEAT.length)))
+/** The colour a meter has reached: its last lit cell's, and the coolest while none is lit. */
+const heatAt = (pct                           ) => HEAT[Math.max(0, heatCells(pct) - 1)] ?? HEAT[0]
+/** A ten-cell meter as runs: each lit cell in its own heat colour, the rest dim. */
+function heatBar(pct                           )        {
+  const lit = heatCells(pct)
+
+  return [...HEAT.slice(0, lit).map(color => ({ text: '█', color })       ), ...(lit < HEAT.length ? [{ text: '░'.repeat(HEAT.length - lit), isDim: true }       ] : [])]
+}
+
+// Each figure as coloured runs: a sign, a dim label, the value. The band and the status line share them.
+function figures(scene       ) {
+  const effortColor = EFFORT_COLOR[scene.effort] ?? CYAN
+  // Absent in a scene an older version stored.
+  const week = scene.weekPct ?? null
+  const phaseColor = PHASE_COLOR[scene.phase]
+  const runs = (...list       ) => list
+
+  return {
+    dot: { text: ' · ', isDim: true }       ,
+    model: runs({ text: '◆ ', color: CLAUDE }, { text: scene.model, color: CLAUDE, isBold: true }),
+    effort: runs({ text: '✦ ', color: effortColor }, { text: scene.effort, color: effortColor }),
+    quip: runs({ text: `“${scene.quip}”`, isDim: true, isItalic: true }),
+    context: runs({ text: '▦ ', color: heatAt(scene.contextPct) }, { text: 'context ', isDim: true }, ...heatBar(scene.contextPct), { text: ` ${contextWords(scene)}`, color: heatAt(scene.contextPct) }, ...(scene.contextLimit ? [{ text: ` of ${scene.contextLimit >= 1_000_000 ? `${Math.round(scene.contextLimit / 100_000) / 10}M` : thousands(scene.contextLimit)}`, isDim: true }       ] : [])),
+    week: runs({ text: '◷ ', color: heatAt(week) }, { text: 'week ', isDim: true }, ...(week === null ? [{ text: '--', isDim: true }       ] : [...heatBar(week), { text: ` ${week}%`, color: heatAt(week) }])),
+    cache: runs({ text: `${CACHE_SIGN[scene.phase]} `, color: phaseColor }, { text: 'cache ', isDim: true }, { text: cacheWords(scene), color: phaseColor, isBold: true }),
+    // The sign is the currency, so the figure does not say it twice.
+    cost: runs({ text: '$ ', color: MONEY }, { text: costWords(scene).replace('$', ''), color: MONEY }),
+  }
+}
+
+/**
+ * The band's lines of figures as coloured runs. Where the status line under the prompt carries the session's
+ * figures (a terminal), the band keeps one line: the fire's own figure and what the Claudes say about it.
+ * Elsewhere it carries all of them, in three lines. The sheet draws the same runs.
+ */
+function bandRows(scene       , hasStatusLine = false, hasPet = false)          {
+  const f = figures(scene)
+
+  return hasStatusLine
+    ? // A pet beside the prompt speaks in a bubble that floats over the band's right end: it has the voice, so the quip steps aside.
+      [hasPet ? f.cache : [...f.cache, f.dot, ...f.quip]]
+    : [
+        [...f.model, f.dot, ...f.effort, f.dot, ...f.quip],
+        [...f.context, f.dot, ...f.week],
+        [...f.cache, f.dot, ...f.cost],
+      ]
+}
+
+/** The widest line of a status line command's output, in cells: its colour codes and link codes take no room. */
+const shownWidth = (text               ) =>
+  Math.max(0, ...(text ?? '').split('\n').map(line => [...line.replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;:]*[A-Za-z]/g, '')].length))
+
+/** The session's figures for the status line under the prompt: two lines, drawn at its right end. */
+function statusRows(scene       )          {
+  const f = figures(scene)
+
+  return [
+    [...f.model, f.dot, ...f.effort, f.dot, ...f.cost],
+    [...f.context, f.dot, ...f.week],
+  ]
+}
+
+                                                                            
+
+/** What the two buttons that talk to Claude send, as the person's own message. */
+const PROMPTS = {
+  eli5: 'ELI5 your last answer. Plain English, one idea at a time, and say what any jargon means.',
+  wrapup: [
+    'Close out this session.',
+    '- Save only what would change what you do next time: 3 items at most, and "nothing" is a fine answer.',
+    '- If a mistake happened twice, propose an automatic guard, not a note.',
+    '- Fix or delete any saved note this session proved wrong.',
+    '- Update CLAUDE.md only if a rule or a command changed.',
+    '- If work is unfinished, write down the next step.',
+    'Finish with an awesome little animated Claude guy summary.',
+  ].join('\n'),
+}         
+
+/** The buttons that fit the moment, the one to reach for first. */
+function options(phase       , isAuto         , update                = null)                                                             {
+  const auto = {
+    act: 'auto'         ,
+    label: isAuto ? '↻ Auto: on' : '↻ Auto: off',
+    hint: isAuto ? 'stop renewing it for me' : 'renew it for me, a few times',
+    // The maintainer's call: the Auto button says enough by itself, so the short line leaves it out.
+    short: '',
+  }
+  const compact = 'summarize the chat to shrink it'
+  const talk = [
+    { act: 'eli5'         , label: '? ELI5', hint: 'explain the last answer simply', short: 'explain simply' },
+    { act: 'wrapup'         , label: '✓ Wrap up', hint: 'save what matters and close out', short: 'save and close' },
+    ...(update === null ? [] : [{ act: 'update'         , label: `⇧ Update to ${update}`, hint: 'restart this chat on the new version and reopen it', short: 'restart on it' }]),
+  ]
+
+  switch (phase) {
+    case 'cold':
+      return [{ act: 'compact', label: '▼ Compact first', hint: compact, short: 'shrink chat' }, { act: 'feed', label: '+ Relight', hint: 'rewrite the cache now, at full price', short: 'relight, full price' }, auto, ...talk]
+    case 'warm':
+    case 'cooling':
+      return [{ act: 'feed', label: '+ Keep warm', hint: 'renew the cache now, small cost', short: 'renew now' }, auto, { act: 'compact', label: '▼ Compact', hint: compact, short: 'shrink chat' }, ...talk]
+    default:
+      return [auto]
+  }
+}
+
+/** What each button on show will do, said before it is pressed. Each hint leads with its button's icon. */
+const hints = (phase       , isAuto         , update                = null, isShort = false) =>
+  options(phase, isAuto, update)
+    .filter(one => !isShort || one.short !== '')
+    // Short: a few words a button, so the line fits one row beside the Claudes.
+    .map(one => `${one.label.slice(0, 1)} ${isShort ? one.short : one.hint}`)
+    .join(' · ')
+
+/** The scene in one or two sentences, for a reader who cannot see the picture. */
+function describe(scene       )         {
+  const size = `${thousands(scene.tokens)} tokens`
+  const figures = `Model ${scene.model}, thinking ${scene.effort}, context ${contextWords(scene)}, estimated cost ${costWords(scene)}.`
+  const cache = {
+    none: 'No cache yet: nothing has been sent in this conversation.',
+    working: 'The cache is in use: a turn is running.',
+    cold: `The cache went cold ${leftWords(scene)}. Your next message re-reads ${size} at full price.`,
+    cooling: `The cache is cooling: ${leftWords(scene)} left. After that a message re-reads ${size} at full price.`,
+    warm: `The cache is warm: ${leftWords(scene)} left, ${size} held.`,
+  }[scene.phase]
+
+  return `${cache} ${figures}`
+}
+
+const MOOD = { none: 'idle', working: 'working', warm: 'idle', cooling: 'shiver', cold: 'frozen' }         
+const moodOf = (scene       ) => (scene.phase === 'warm' && scene.isFresh ? 'cheer' : MOOD[scene.phase])
+
+// ---------------------------------------------------------------- the picture, for the apps
+
+const esc = (text        ) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+// The Claude Code mascot as its terminal logo draws it: 18 units wide, 10 tall.
+const guy = (x        , y        , k        , color        , cls        , delay = 0) =>
+  `<g transform="translate(${x} ${y}) scale(${k})"><g class="guy ${cls}" style="--d:${delay}s" fill="${color}">` +
+  '<g class="body"><rect x="3" y="0" width="12" height="8"/>' +
+  '<rect class="armL" x="1" y="4" width="2" height="2"/><rect class="armR" x="15" y="4" width="2" height="2"/>' +
+  '<g class="legA"><rect x="4" y="8" width="1" height="2"/><rect x="11" y="8" width="1" height="2"/></g>' +
+  '<g class="legB"><rect x="6" y="8" width="1" height="2"/><rect x="13" y="8" width="1" height="2"/></g>' +
+  `<g class="eyes" fill="${INK}"><rect x="5" y="2" width="1" height="2"/><rect x="12" y="2" width="1" height="2"/></g>` +
+  '</g></g></g>'
+
+// One flame, built from the ground up in 4-pixel rows: [how far left of centre it starts, how wide].
+const flame = (rows                                        , color        ) =>
+  rows.map(([dx, wide], i) => `<rect x="${180 + dx * 4}" y="${100 - i * 4}" width="${wide * 4}" height="4" fill="${color}"/>`).join('')
+
+const OUTER_A = [[-4, 8], [-4, 8], [-3, 7], [-3, 6], [-2, 5], [-2, 3], [-1, 2], [-1, 1]]         
+const OUTER_B = [[-4, 8], [-4, 8], [-4, 7], [-3, 6], [-3, 5], [-1, 3], [-1, 2], [0, 1]]         
+const INNER_A = [[-2, 4], [-2, 4], [-2, 3], [-1, 2], [-1, 1]]         
+const INNER_B = [[-2, 4], [-2, 4], [-1, 3], [-1, 2], [0, 1]]         
+
+// The same 12 places every time, so the sky does not jump: one star for every 50,000 tokens held.
+const STARS = [[40, 48], [318, 44], [136, 40], [250, 54], [82, 62], [286, 72], [206, 42], [24, 76], [336, 84], [112, 74], [160, 58], [232, 76]]         
+
+const chip = (x        , y        , label        , value        , color        , isLit         ) =>
+  `<g opacity="${isLit ? 1 : 0.6}"><rect x="${x}" y="${y}" width="82" height="30" rx="5" fill="${color}" fill-opacity="${isLit ? 0.14 : 0.05}" stroke="${color}" stroke-opacity="${isLit ? 0.9 : 0.35}"/>` +
+  `<text x="${x + 41}" y="${y + 14}" text-anchor="middle" font-size="${Math.min(11.5, 126 / value.length).toFixed(1)}" font-weight="700" fill="${isLit ? color : TEXT}">${esc(value)}</text>` +
+  `<text x="${x + 41}" y="${y + 25}" text-anchor="middle" font-size="7.5" letter-spacing="1" fill="${DIM}">${label}</text></g>`
+
+const STYLE = `<style>
+text{font-family:ui-monospace,Consolas,Menlo,monospace}
+.guy .body,.guy .legA,.guy .legB,.guy .armL,.guy .armR{animation-timing-function:steps(1)!important}
+.idle .body{animation:lift 2.4s infinite;animation-delay:var(--d)}
+.working .body{animation:lift .8s infinite;animation-delay:var(--d)}
+.working .legA{animation:lift .4s infinite}
+.working .legB{animation:lift .4s infinite -.2s}
+.working .armL{animation:lift .3s infinite}
+.working .armR{animation:lift .3s infinite -.15s}
+.cheer .body{animation:hop .6s 3,lift 2.4s 1.8s infinite}
+.cheer .armL,.cheer .armR{animation:wave .3s 6}
+.shiver .body{animation:shake .16s infinite;animation-delay:var(--d)}
+.frozen .body{animation:shake .11s infinite;animation-delay:var(--d)}
+.eyes{transform-box:fill-box;transform-origin:center;animation:blink 4.2s steps(1) infinite;animation-delay:var(--d)}
+.frozen .eyes{animation:none;transform:scaleY(.4)}
+.fa{animation:flick .44s steps(1) infinite}
+.fb{animation:flick .44s steps(1) infinite -.22s}
+.fire{transform-origin:180px 104px}
+.glow{transform-origin:180px 96px}
+.spark{animation:rise 2.6s linear infinite}
+.burst{animation:rise .9s ease-out 1 both}
+.star{animation:twinkle 3.4s ease-in-out infinite}
+.ember{animation:twinkle 1.8s ease-in-out infinite}
+.smoke{animation:smoke 5s linear infinite}
+.puff{animation:breath 2.2s ease-out infinite}
+.toss{offset-path:path('M278 96 Q 236 36 186 98');animation:toss .8s ease-in 1 both}
+@keyframes lift{50%{transform:translateY(-1px)}}
+@keyframes hop{0%,60%,100%{transform:translateY(0)}20%,40%{transform:translateY(-3px)}}
+@keyframes wave{50%{transform:translateY(-2px)}}
+@keyframes shake{50%{transform:translateX(.34px)}}
+@keyframes blink{0%,91%,100%{transform:scaleY(1)}93%,97%{transform:scaleY(.15)}}
+@keyframes flick{0%,49%{opacity:1}50%,100%{opacity:0}}
+@keyframes burn{0%{transform:scale(1)}80%{transform:scale(.5)}100%{transform:scale(.14)}}
+@keyframes fade{0%{opacity:.5}80%{opacity:.22}100%{opacity:.05}}
+@keyframes rise{0%{transform:translate(0,0);opacity:0}12%{opacity:1}100%{transform:translate(var(--x),var(--y));opacity:0}}
+@keyframes twinkle{50%{opacity:.25}}
+@keyframes smoke{0%{transform:translate(0,0) scale(.6);opacity:0}15%{opacity:.4}100%{transform:translate(10px,-46px) scale(1.7);opacity:0}}
+@keyframes breath{0%{transform:translate(0,0);opacity:0}15%{opacity:.7}100%{transform:translate(7px,-7px);opacity:0}}
+@keyframes toss{0%{offset-distance:0%;opacity:1}95%{opacity:1}100%{offset-distance:100%;opacity:0}}
+</style>`
+
+/** The whole scene as one SVG, 360 by 190. The same Scene always gives the same string. */
+function drawScene(scene       )         {
+  const { phase } = scene
+  const isLit = phase === 'warm' || phase === 'cooling' || phase === 'working'
+  // The flame plays the cache's whole lifetime: started as far in as the cache is old.
+  const elapsed = phase === 'working' ? 0 : scene.ttlSec - scene.leftSec
+  const life = phase === 'working' ? 'animation:none' : `animation:burn ${scene.ttlSec}s linear ${-elapsed}s both`
+  const dim = phase === 'working' ? 'opacity:.5' : `animation:fade ${scene.ttlSec}s linear ${-elapsed}s both`
+  const mood = moodOf(scene)
+  const skin = { none: CLAUDE, working: CLAUDE, warm: CLAUDE, cooling: CHILLY, cold: FROZEN }[phase]
+  const stateColor = PHASE_COLOR[phase]
+
+  const stars = STARS.slice(0, Math.min(STARS.length, Math.floor(scene.tokens / 50_000)))
+    .map(([x, y], i) => `<rect class="star" style="animation-delay:-${(i * 0.7).toFixed(1)}s" x="${x}" y="${y}" width="2" height="2" fill="${TEXT}"/>`)
+    .join('')
+
+  let fire = ''
+
+  if (isLit) {
+    const sparks = ([[-6, -8, 0], [5, -12, 0.9], [-2, 4, 1.7], [8, -2, 2.2]]         )
+      .map(([x, dx, wait]) => `<rect class="spark" style="--x:${dx}px;--y:-44px;animation-delay:-${wait}s" x="${180 + x}" y="78" width="2" height="2" fill="#ffd23a"/>`)
+      .join('')
+
+    fire =
+      `<circle class="glow" cx="180" cy="96" r="50" fill="url(#glow)" style="${dim}"/>` +
+      `<g class="fire" style="${life}"><g class="fa">${flame(OUTER_A, '#ff7a1a')}${flame(INNER_A, '#ffd23a')}</g>` +
+      `<g class="fb">${flame(OUTER_B, '#ff7a1a')}${flame(INNER_B, '#ffd23a')}</g>${sparks}</g>`
+
+    if (scene.isFresh) {
+      // The fire was just fed: a log flies in, and a burst of sparks answers it.
+      const burst = ([[-22, -40], [-12, -52], [-4, -60], [6, -56], [15, -46], [24, -36], [-30, -26], [31, -24]]         )
+        .map(([dx, dy], i) => `<rect class="burst" style="--x:${dx}px;--y:${dy}px;animation-delay:${(0.75 + i * 0.04).toFixed(2)}s" x="179" y="88" width="3" height="3" fill="${i % 2 === 0 ? '#ffd23a' : '#ff9d4d'}"/>`)
+        .join('')
+
+      fire += `<rect class="toss" x="-6" y="-2" width="12" height="4" rx="1" fill="#8a5a33"/>${burst}`
+    }
+  } else if (phase === 'cold') {
+    fire =
+      ([[172, 100, 0], [182, 98, 0.6], [190, 101, 1.1]]         ).map(([x, y, wait]) => `<rect class="ember" style="animation-delay:-${wait}s" x="${x}" y="${y}" width="3" height="3" fill="#b3402a" opacity=".7"/>`).join('') +
+      ([[178, 90, 0], [183, 90, 1.7], [180, 90, 3.4]]         ).map(([x, y, wait]) => `<rect class="smoke" style="animation-delay:-${wait}s;transform-origin:${x}px ${y}px" x="${x}" y="${y}" width="4" height="4" fill="#8793a3" opacity="0"/>`).join('')
+  }
+
+  const breath =
+    phase === 'cold' || phase === 'cooling'
+      ? ([[150, 82, 0], [206, 82, 1.1]]         ).map(([x, y, wait]) => `<rect class="puff" style="animation-delay:-${wait}s" x="${x}" y="${y}" width="2" height="2" fill="${TEXT}" opacity="0"/>`).join('')
+      : ''
+  // The log pile: one log for each renewal auto feed will still do by itself.
+  const pile = Array.from({ length: scene.logsLeft }, (_, i) => `<rect x="${300 + Math.floor(i / 4) * 16}" y="${102 - (i % 4) * 5}" width="14" height="4" rx="1" fill="${i % 2 === 0 ? '#8a5a33' : '#74492a'}"/>`).join('')
+  const next = phase === 'cold' ? 'full price' : phase === 'none' ? '--' : 'cheap'
+
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 190" width="360" height="190">${STYLE}` +
+    '<defs><radialGradient id="glow"><stop offset="0" stop-color="#ff8a2a" stop-opacity=".9"/><stop offset="1" stop-color="#ff8a2a" stop-opacity="0"/></radialGradient></defs>' +
+    `<rect x=".5" y=".5" width="359" height="189" rx="9" fill="${INK}" stroke="#12324a"/>` +
+    `<text x="14" y="16" font-size="8.5" letter-spacing="2.5" fill="${CLAUDE}" fill-opacity=".9">PW BASE</text>` +
+    `<text x="346" y="16" text-anchor="end" font-size="8.5" fill="${stateColor}">${cacheWords(scene)}</text>` +
+    `<text x="180" y="32" text-anchor="middle" font-size="9" font-style="italic" fill="${TEXT}">“${esc(scene.quip)}”</text>` +
+    stars +
+    // The ground, then the logs the fire sits on.
+    '<path d="M14 106.5H346" stroke="#12324a"/>' +
+    `<rect x="164" y="101" width="32" height="5" rx="1" fill="${isLit ? '#74492a' : '#3a3033'}"/><rect x="170" y="98" width="20" height="4" rx="1" fill="${isLit ? '#8a5a33' : '#2e2a30'}"/>` +
+    fire +
+    guy(104, 76, 3, skin, mood) +
+    guy(206, 76, 3, skin, mood, -0.9) +
+    guy(262, 86, 2, skin, mood === 'cheer' ? 'idle' : mood, -1.6) +
+    breath +
+    pile +
+    chip(8, 120, phase === 'cold' ? 'RAN OUT' : 'CACHE LEFT', leftWords(scene), stateColor, phase !== 'none') +
+    chip(96, 120, 'TOKENS HELD', thousands(scene.tokens), CYAN, scene.tokens > 0) +
+    chip(184, 120, 'NEXT MESSAGE', next, phase === 'cold' ? ICE : GREEN, phase !== 'none') +
+    chip(272, 120, 'AUTO LOGS LEFT', scene.isAuto ? String(scene.logsLeft) : 'off', AMBER, scene.isAuto) +
+    chip(8, 154, 'MODEL', scene.model, CLAUDE, true) +
+    chip(96, 154, 'THINKING', scene.effort, EFFORT_COLOR[scene.effort] ?? CYAN, scene.effort !== '--') +
+    chip(184, 154, 'CONTEXT', contextWords(scene), fullColor(scene), scene.contextPct !== null) +
+    chip(272, 154, 'COST (EST.)', costWords(scene), GOLD, scene.costUsd !== null) +
+    '</svg>'
+  )
+}
+
+// ---------------------------------------------------------------- the cell grid, for the terminal
+
+// A terminal cell is about twice as tall as it is wide, so half a cell is one square pixel:
+// the grid is 3 rows of cells, 6 pixels tall. A mini Claude is 9 pixels wide and 5 tall.
+// Each of the three Claudes has its own act for every state of the cache.
+const RASTER_ROWS = 3
+const rasterColumns = (dudes        ) => (dudes >= 3 ? 44 : 12)
+
+const OFF = -1
+const DEFAULT = 0x01000000 // the terminal's own colour
+const SKIN = { none: 0xd97757, working: 0xd97757, warm: 0xd97757, cooling: 0xb9836f, cold: 0x6d87a6 }         
+const EYE = 0x060b14
+const WHITE = 0xe8f4ff
+const YELLOW = 0xffd23a
+const ORANGE = 0xff7a1a
+const LOG = 0x8a5a33
+
+                                              
+
+// One pixel; anything off the canvas is dropped, so an act never has to mind the edge.
+function dot(c        , x        , y        , color        ) {
+  if (x >= 0 && x < c.cols && y >= 0 && y < RASTER_ROWS * 2) {
+    c.px[y * c.cols + x] = color
+  }
+}
+
+                                
+             
+                                         
+                
+            
+            
+                                                  
+                            
+                                                                
+                        
+                                                
+              
+ 
+const ARM_ROW = { up: 1, out: 2, down: 3 }         
+
+function dude(c        , x        , color        , pose       = {}) {
+  const y = pose.isUp ? 0 : 1
+
+  for (let r = 0; r < 4; r += 1) {
+    for (let i = 1; i < 8; i += 1) {
+      dot(c, x + i, y + r, r === 0 && pose.cap !== undefined ? pose.cap : color)
+    }
+  }
+
+  dot(c, x, y + ARM_ROW[pose.armL ?? 'out'], color)
+  dot(c, x + 8, y + ARM_ROW[pose.armR ?? 'out'], color)
+
+  for (const leg of pose.legs === 'a' ? [1, 5] : pose.legs === 'b' ? [3, 7] : [1, 3, 5, 7]) {
+    dot(c, x + leg, y + 4, color)
+  }
+
+  // A shut eye is a darker patch of skin, so the face never goes blank.
+  const shift = pose.eyes === 'shut' ? 0 : (pose.eyes ?? 0)
+  const eye = pose.eyes === 'shut' ? (color >> 1) & 0x7f7f7f : EYE
+
+  dot(c, x + 2 + shift, y + 1, eye)
+  dot(c, x + 6 + shift, y + 1, eye)
+}
+
+// The fire: logs on the ground, and a flame as tall as the cache has life left (0 to 5 pixels).
+function campfire(c        , x0        , height        , t        , hasEmber         ) {
+  for (let i = 0; i < 5; i += 1) {
+    dot(c, x0 + i, 5, height > 0 ? LOG : 0x3a3033)
+  }
+
+  if (height === 0) {
+    // One ember that comes and goes.
+    if (hasEmber && t % 6 < 3) {
+      dot(c, x0 + 2, 4, 0xb3402a)
+    }
+
+    return
+  }
+
+  const WIDE = [3, 3, 2, 1, 1]
+
+  for (let i = 0; i < Math.min(height, 5); i += 1) {
+    const wide = WIDE[i] ?? 1
+    // The upper rows lean left and right: the flicker.
+    const lean = wide === 3 ? 0 : wide === 2 ? (t + i) % 2 : (t + i) % 3
+
+    for (let w = 0; w < wide; w += 1) {
+      dot(c, x0 + 1 + lean + w, 4 - i, wide === 3 && w === 1 && i < height - 1 ? YELLOW : ORANGE)
+    }
+  }
+}
+
+// Where each one stands. The third has room to walk.
+const A = 1
+const FIRE = 12
+const B = 19
+const C = 31
+// A walk there and back over four pixels, one step every two ticks.
+const pace = (beat        ) => ((beat % 8) < 5 ? beat % 8 : 8 - (beat % 8))
+
+// One tick of the show: who does what, for the state the cache is in.
+function stage(c        , scene       , t        , isWide         ) {
+  const skin = SKIN[scene.phase]
+  const mood = moodOf(scene)
+  const beat = Math.floor(t / 2)
+  const isEven = t % 2 === 0
+  // Each blinks on its own clock.
+  const eyes = (seed        , look = 0)               => ((t + seed) % 23 === 0 ? 'shut' : look)
+  const isLit = scene.phase === 'warm' || scene.phase === 'cooling'
+  let flame = scene.phase === 'working' ? 5 : isLit ? Math.max(1, Math.ceil((5 * scene.leftSec) / scene.ttlSec)) : 0
+
+  if (mood === 'cheer') {
+    // The fire was just fed: a wave goes down the line, and sparks fly.
+    ;[A, B, C].forEach((x, i) => {
+      const isUp = (((t - i * 2) % 8) + 8) % 8 < 3
+
+      if (i === 0 || isWide) {
+        dude(c, x, skin, { isUp, armL: isUp ? 'up' : 'out', armR: isUp ? 'up' : 'out', eyes: isUp ? 'shut' : eyes(i * 7) })
+      }
+    })
+
+    if (isWide) {
+      dot(c, FIRE + 1 - (t % 5), 3 - (t % 5), YELLOW)
+      dot(c, FIRE + 3 + (t % 5), 3 - (t % 5), YELLOW)
+    }
+  } else if (mood === 'working') {
+    // One runs flat out, with sweat.
+    dude(c, A, skin, { isUp: isEven, legs: isEven ? 'a' : 'b', armL: isEven ? 'up' : 'down', armR: isEven ? 'down' : 'up', eyes: eyes(0, 1) })
+
+    if (t % 4 === 1) {
+      dot(c, A - 1, 1, 0x7fd4ff)
+    }
+
+    if (isWide) {
+      // One thinks: dot, dot, dot, idea, hop.
+      const q = beat % 8
+
+      dude(c, B, skin, { isUp: q === 7, armL: q === 7 ? 'up' : 'out', armR: q === 7 ? 'up' : 'out', eyes: eyes(7) })
+
+      for (let n = 0; n < 3 && q < 7; n += 1) {
+        if (q > n * 2) {
+          dot(c, B + 2 + n * 2, 0, q === 6 ? YELLOW : WHITE)
+        }
+      }
+
+      // One hauls logs to the fire and walks back for more.
+      const p = beat % 8
+      const x = C - 1 + pace(beat)
+
+      dude(c, x, skin, { legs: beat % 2 === 0 ? 'a' : 'b', eyes: eyes(13, p < 4 ? 1 : -1) })
+
+      if (p >= 4) {
+        for (let i = 2; i < 7; i += 1) {
+          dot(c, x + i, 0, LOG)
+        }
+      }
+
+      // Sparks up both sides of a roaring fire.
+      dot(c, FIRE - 1, 4 - (t % 5), YELLOW)
+      dot(c, FIRE + 5, 4 - ((t + 2) % 5), YELLOW)
+    }
+  } else if (mood === 'shiver') {
+    // One hugs itself and shivers, breath showing.
+    dude(c, A + (t % 2), skin, { armL: 'down', armR: 'down', eyes: eyes(0, 1) })
+
+    if (t % 8 < 3) {
+      dot(c, A + 10 + (t % 8), t % 8 > 1 ? 1 : 2, WHITE)
+    }
+
+    if (isWide) {
+      // One leans in and blows on the embers, and the flame jumps when the puff lands.
+      const k = t % 6
+
+      dude(c, B - (k < 2 ? 1 : 0), skin, { armR: 'down', eyes: eyes(7, -1) })
+
+      if (k >= 1 && k <= 3) {
+        dot(c, B - 1 - k, 3, 0xaab8c4)
+      }
+
+      flame += k === 4 ? 1 : 0
+
+      // One paces, worried.
+      const x = C - 1 + pace(beat)
+
+      dude(c, x, skin, { legs: beat % 2 === 0 ? 'a' : 'b', eyes: eyes(13, -1) })
+
+      if (t % 6 < 3) {
+        dot(c, x + 4, 0, 0xffb000)
+      }
+    }
+  } else if (mood === 'frozen') {
+    // One is frozen stiff under a cap of snow.
+    dude(c, A, skin, { cap: WHITE, armL: 'down', armR: 'down' })
+
+    if (isWide) {
+      // One shakes so hard its eyes rattle.
+      dude(c, B + (t % 2), skin, { cap: WHITE, armL: 'down', armR: 'down', eyes: t % 4 < 2 ? 'shut' : 0 })
+
+      // One does jumping jacks to keep warm.
+      const isJack = beat % 2 === 0
+
+      dude(c, C, skin, { isUp: isJack, armL: isJack ? 'up' : 'down', armR: isJack ? 'up' : 'down', legs: isJack ? 'a' : 'stand', eyes: eyes(13) })
+
+      // The last smoke off a dead fire.
+      if (beat % 5 < 4) {
+        dot(c, FIRE + 2 + (beat % 2), 3 - (beat % 5), 0x8793a3)
+      }
+    }
+
+    // Snow, falling at two speeds, behind everything.
+    for (let n = 0; n < (isWide ? 6 : 2); n += 1) {
+      const x = (n * 8 + 3 + ((Math.floor(t / 4) + n) % 2)) % c.cols
+      const y = Math.floor((t + n * 4) / (1 + (n % 2))) % 8
+
+      if (y < RASTER_ROWS * 2 && c.px[y * c.cols + x] === OFF) {
+        dot(c, x, y, WHITE)
+      }
+    }
+  } else if (scene.phase === 'none') {
+    // Nothing has happened yet. One is asleep, and its z's drift up.
+    dude(c, A, skin, { armL: 'down', armR: 'down', eyes: 'shut', isUp: t % 16 >= 14 })
+
+    if (Math.floor(t / 3) % 4 < 3) {
+      dot(c, A + 9 + (Math.floor(t / 3) % 4), 2 - (Math.floor(t / 3) % 4), WHITE)
+    }
+
+    if (isWide) {
+      // One waves at you. One looks about.
+      dude(c, B, skin, { armR: beat % 2 === 0 ? 'up' : 'out', eyes: eyes(7), isUp: t % 30 < 2 })
+      dude(c, C, skin, { eyes: eyes(13, [-1, 0, 1, 0][Math.floor(t / 6) % 4]) })
+    }
+  } else {
+    // Warm. One roasts a marshmallow until it is brown, then eats it.
+    const m = t % 40
+
+    if (m < 34) {
+      dude(c, A, skin, { eyes: eyes(0, 1), isUp: t % 16 >= 14 })
+      dot(c, A + 9, 3, LOG)
+      dot(c, A + 10, 3, m < 20 ? WHITE : m < 30 ? 0xd9b38c : 0x6b4226)
+    } else {
+      dude(c, A, skin, { armR: 'up', isUp: isEven, eyes: isEven ? 'shut' : 1 })
+    }
+
+    if (isWide) {
+      // One dances: step left, step right, an arm up each way.
+      const d = beat % 4
+
+      dude(c, B + (d === 1 ? 1 : d === 3 ? -1 : 0), skin, {
+        armL: d === 1 ? 'up' : 'out',
+        armR: d === 3 ? 'up' : 'out',
+        isUp: d % 2 === 1 && isEven,
+        legs: d === 1 ? 'a' : d === 3 ? 'b' : 'stand',
+        eyes: eyes(7),
+      })
+
+      // One juggles two sparks, and watches them go.
+      const k = t % 6
+      const PATH = [[0, 1], [2, 0], [4, 0], [6, 0], [8, 1]]         
+
+      dude(c, C, skin, { armL: k === 0 || k === 3 ? 'up' : 'out', armR: k === 1 || k === 4 ? 'up' : 'out', eyes: eyes(13, k < 2 ? -1 : k > 3 ? 1 : 0) })
+
+      for (const [ball, color] of [[k, YELLOW], [(k + 3) % 6, 0x00c8e6]]         ) {
+        const at = PATH[ball]
+
+        if (at !== undefined) {
+          dot(c, C + at[0], at[1], color)
+        }
+      }
+    }
+  }
+
+  if (isWide) {
+    campfire(c, FIRE, flame, t, scene.phase === 'cold')
+  }
+}
+
+/**
+ * The terminal's picture at tick `t`, encoded as a Raster's `cells`: three little Claudes and the
+ * fire (or one Claude where the band is narrow). Each cell packs two pixels with a half block.
+ */
+function cells(scene       , t        , dudes        )         {
+  const cols = rasterColumns(dudes)
+  const px = new Int32Array(cols * RASTER_ROWS * 2).fill(OFF)
+
+  stage({ px, cols }, scene, t, dudes >= 3)
+
+  const words = new Uint32Array(cols * RASTER_ROWS * 3)
+
+  for (let i = 0; i < cols * RASTER_ROWS; i += 1) {
+    const top = px[Math.floor(i / cols) * 2 * cols + (i % cols)] ?? OFF
+    const bottom = px[(Math.floor(i / cols) * 2 + 1) * cols + (i % cols)] ?? OFF
+
+    // Upper half block: foreground on top, background below. A pixel that is off takes the
+    // terminal's own colour, so there is no black box on a terminal that is not black.
+    words.set(top === OFF && bottom === OFF ? [0x20, DEFAULT, DEFAULT] : top === OFF ? [0x2584, bottom, DEFAULT] : [0x2580, top, bottom === OFF ? DEFAULT : bottom], i * 3)
+  }
+
+  // `toBase64` is there at run time; the es2023 typings do not know it yet.
+  return (new Uint8Array(words.buffer)                                     ).toBase64()
+}
+
+return { cap, coolingMs, look, thousands, costWords, contextWords, leftWords, cacheWords, bar, heatAt, heatBar, bandRows, shownWidth, statusRows, PROMPTS, options, hints, describe, drawScene, RASTER_ROWS, rasterColumns, cells }
+})()
+// The gallery's own code. M is the base mod's scene module, put above this by build.mjs: every
+// figure, button label, hint, grid and picture on the page comes from it.
+// What a press DOES lives in the mod's register.tsx, which needs the engine, so it is acted out
+// here. The words said (feed, act, tick, the command answers) are copied from register.tsx:
+// change one, change the other.
+onerror = message => document.body.insertAdjacentHTML('afterbegin', `<div id="fail">The gallery broke: ${message}</div>`)
+
+Uint8Array.prototype.toBase64 ??= function () {
+  return btoa(String.fromCharCode(...this))
+}
+
+const $ = pick => document.querySelector(pick)
+const esc = text => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+// Only a changed drawing is written: a button that was replaced mid-click would lose the click.
+const drawn = new WeakMap()
+const put = (node, html) => {
+  if (node !== null && drawn.get(node) !== html) {
+    drawn.set(node, html)
+    node.innerHTML = html
+  }
+}
+const runs = list =>
+  list.map(run => `<span${run.isDim ? ' class="d"' : ''} style="${run.color ? `color:${run.color};` : ''}${run.isItalic ? 'font-style:italic;' : ''}${run.isBold ? 'font-weight:700' : ''}">${esc(run.text)}</span>`).join('')
+const rows = list => list.map(row => `<div>${runs(row)}</div>`).join('')
+const button = (what, label) => `<button class="btn" data-do="${what}">${esc(label)}</button>`
+
+// A Raster's cells back to coloured text, one span a cell.
+function grid(encoded, cols) {
+  const words = new Uint32Array(Uint8Array.from(atob(encoded), one => one.charCodeAt(0)).buffer)
+  const paint = n => (n === 0x01000000 ? 'transparent' : `#${n.toString(16).padStart(6, '0')}`)
+  let html = ''
+
+  for (let i = 0; i < words.length / 3; i += 1) {
+    html += `<span style="color:${paint(words[i * 3 + 1])};background:${paint(words[i * 3 + 2])}">${String.fromCodePoint(words[i * 3])}</span>${i % cols === cols - 1 ? '\n' : ''}`
+  }
+
+  return html
+}
+
+// ---------------------------------------------------------------- the pretend session
+
+const HOUR = 3_600_000
+const START = 1_800_000_000_000
+const NEWER = '2.1.360'
+const lived = () => ({
+  now: START, speed: 1, ttlMs: HOUR, expiry: START + 42 * 60_000, isBusy: false, isAuto: false, renewals: 0, fedAt: null, update: null,
+  tokens: 300_000, limit: 400_000, cost: 4.2, week: 23, effort: 'high', hasPet: false, isNarrow: false, isHidden: false, told: null, toast: '',
+  log: [{ who: 'note', text: 'A pretend session, part-way through a long chat. Press a button, type below, or use the knobs under this box.' }],
+})
+let s = lived()
+let frame = 0
+let toastTimer = 0
+
+const facts = () => ({
+  model: 'claude-fable-5-2', effort: s.effort, contextPct: s.tokens > 0 ? (s.tokens / s.limit) * 100 : null, contextTokens: s.tokens || null, contextLimit: s.limit,
+  costUsd: s.cost, weekPct: s.week, cacheLeftMs: s.expiry === null ? null : s.expiry - s.now, cacheTtlMs: s.ttlMs, recacheTokens: null,
+  isBusy: s.isBusy, isAuto: s.isAuto, renewals: s.renewals, fedAt: s.fedAt, update: s.update,
+})
+const say = (who, text) => s.log.push({ who, text })
+const minutes = ms => (ms < 90_000 ? `${Math.round(ms / 1000)} s` : `${Math.round(ms / 60_000)} min`)
+// Real seconds, and dropped if the session was started over meanwhile.
+const later = (ms, then, mine = s) => setTimeout(() => mine === s && then(), ms)
+
+function toast(text, ms = 9000) {
+  s.toast = text
+  clearTimeout(toastTimer)
+  toastTimer = later(ms, () => (s.toast = ''))
+}
+
+// The dollars are made up: a read at a small part of the price, a write at all of it.
+function feed(isAuto) {
+  if (s.isBusy) {
+    return 'A turn is running, so the cache is in use and needs no keep-warm.'
+  }
+
+  if (s.tokens === 0) {
+    s.isAuto = false
+
+    return `The request went out, but the cache was neither read nor written, so nothing changed.${isAuto ? ' Auto switched itself off.' : ''}`
+  }
+
+  const isCold = s.expiry === null || s.expiry <= s.now
+
+  s.fedAt = s.now
+  s.expiry = s.now + s.ttlMs
+  s.renewals += isAuto ? 1 : 0
+  s.cost += (s.tokens / 1_000_000) * (isCold ? 6 : 0.5)
+
+  return isCold
+    ? `Relit: ${M.thousands(s.tokens)} tokens written to the cache at full price. It holds for ${minutes(s.ttlMs)} from now.`
+    : `Kept warm: ${M.thousands(s.tokens)} tokens read back from the cache, so it holds for another ${minutes(s.ttlMs)}.`
+}
+
+// A turn: Claude works for three real seconds, the conversation grows, and the cache starts a new life.
+function turn(reply, grow = 6000) {
+  s.isBusy = true
+  s.renewals = 0
+  s.effort ??= 'high'
+  later(3000, () => {
+    s.isBusy = false
+    s.tokens += grow
+    s.cost = (s.cost ?? 0) + 0.21
+    s.expiry = s.now + s.ttlMs
+    say('claude', reply)
+  })
+}
+
+function act(what) {
+  switch (what) {
+    case 'feed':
+      return feed(false)
+    case 'auto':
+      s.isAuto = !s.isAuto
+      s.renewals = 0
+
+      return s.isAuto
+        ? 'Auto is ON. Just before the cache runs out, the conversation is read back from the cache, which renews it. Each time costs a cache read of the whole conversation (a small part of full price, not free). It stops by itself after a few times with no message from you.'
+        : 'Auto is OFF. The cache runs down by itself, and you are told when it cools.'
+    case 'compact': {
+      const before = s.tokens
+
+      s.isBusy = true
+      later(2500, () => {
+        s.isBusy = false
+        s.tokens = Math.max(8000, Math.round(before * 0.12))
+        s.expiry = s.now + s.ttlMs
+        say('note', `Conversation compacted: ${M.thousands(before)} tokens became ${M.thousands(s.tokens)}. Watch the context meter. (Made-up sizes.)`)
+      })
+
+      return 'Compacting: the conversation is being summarized, so every message after this one is small.'
+    }
+    case 'update':
+      later(2500, () => {
+        s.update = null
+        say('note', 'In a real session a helper window restarts Claude Code on the new version and reopens this same chat. The button then goes away.')
+      })
+
+      return 'Moving this chat to the new version. It reopens in the new window.'
+    case 'eli5':
+    case 'wrapup':
+      say('you', M.PROMPTS[what])
+      turn(what === 'eli5' ? '(Claude would now explain its last answer in plain words. A made-up reply.)' : '(Claude would now save up to 3 things, fix wrong notes and write the next step. A made-up reply.)')
+
+      return what === 'eli5' ? 'Asked Claude to explain the last answer simply.' : 'Asked Claude to close out the session.'
+  }
+}
+
+// What is typed at the prompt.
+function run(text) {
+  const [command, word = ''] = text.trim().toLowerCase().split(/\s+/)
+
+  say('you', text.trim())
+
+  if (command === '/pwbase' && (word === 'now' || word === 'auto')) {
+    say('note', act(word === 'now' ? 'feed' : 'auto'))
+  } else if (command === '/pwbase' && word === 'hide') {
+    s.isHidden = !s.isHidden
+    say('note', s.isHidden ? 'The band is hidden. /pwbase hide brings it back.' : 'The band is back.')
+  } else if (command === '/pwbase') {
+    say('note', `${M.describe(M.look(facts(), s.now))} Auto is ${s.isAuto ? 'on' : 'off'}. Words after /pwbase: now, auto, big, hide.`)
+    $('#pane').scrollIntoView({ behavior: 'smooth', block: 'center' })
+  } else if (command === '/wrapup') {
+    say('note', 'Closing out the session.')
+    act('wrapup')
+  } else if (command === '/compact') {
+    say('note', act('compact'))
+  } else if (command.startsWith('/')) {
+    say('note', `${command} is not part of this mod, so the gallery does not act it out.`)
+  } else {
+    turn('(A made-up reply. This page never talks to Claude.)')
+  }
+}
+
+// Puts the cache where a phase starts, with a conversation worth caching, and says nothing about it.
+function jump(phase) {
+  if (phase === 'none') {
+    Object.assign(s, { expiry: null, tokens: 0, cost: null, effort: null, fedAt: null, isBusy: false })
+  } else {
+    Object.assign(s, {
+      tokens: s.tokens || 300_000, cost: s.cost ?? 4.2, effort: s.effort ?? 'high', fedAt: null, isBusy: false,
+      expiry: s.now + (phase === 'warm' ? s.ttlMs * 0.7 : phase === 'cooling' ? M.coolingMs(s.ttlMs) * 0.5 : -12 * 60_000),
+    })
+  }
+
+  s.told = phase
+}
+
+// The things the mod says by itself, each set up two seconds before it happens.
+function show(what) {
+  jump('warm')
+  s.speed = 1
+  s.isAuto = what === 'kept' || what === 'stopped'
+  s.renewals = what === 'stopped' ? M.cap(s.ttlMs) : 0
+
+  if (what === 'cooling') {
+    s.expiry = s.now + M.coolingMs(s.ttlMs) + 2000
+  } else if (what === 'cold') {
+    s.expiry = s.now + 2000
+    s.told = 'cooling'
+  } else {
+    s.expiry = s.now + Math.max(45_000, s.ttlMs * 0.05) + 2000
+    s.told = 'cooling'
+  }
+}
+
+// One look, as the mod's tick does it: say a change of phase once, and let Auto act when it is due.
+function step(ms) {
+  s.now += ms
+
+  const scene = M.look(facts(), s.now)
+  const left = s.expiry === null ? null : s.expiry - s.now
+  const isCovered = s.isAuto && s.renewals < M.cap(s.ttlMs)
+
+  if (scene.phase !== s.told) {
+    const isFirst = s.told === null
+
+    s.told = scene.phase
+
+    if (!isFirst && scene.tokens >= 20_000 && (scene.phase === 'cold' || (scene.phase === 'cooling' && !isCovered))) {
+      toast(`${M.describe(scene)} ${scene.phase === 'cold' ? 'Compact first, or just carry on.' : 'Press Keep warm to keep it, or compact now while it is cheap.'}`, 12_000)
+    }
+  }
+
+  if (s.isAuto && !s.isBusy && left !== null && left > 0 && left < Math.max(45_000, s.ttlMs * 0.05)) {
+    if (isCovered) {
+      toast(feed(true))
+    } else {
+      s.isAuto = false
+      toast(`PW Base: kept the cache warm ${M.cap(s.ttlMs)} times with no message from you, so Auto stopped.`)
+    }
+  }
+}
+
+// ---------------------------------------------------------------- the parts
+
+const made = over => M.look({ model: 'claude-fable-5-2', effort: 'high', contextPct: 42, contextTokens: 168_000, contextLimit: 400_000, costUsd: 1.23, weekPct: 23, cacheLeftMs: 42 * 60_000, cacheTtlMs: HOUR, recacheTokens: null, isBusy: false, isAuto: false, renewals: 0, fedAt: null, ...over }, START)
+const STATES = [
+  ['Warm', 'One roasts a marshmallow until it is brown and eats it. One dances. One juggles two sparks.', made({}), 3],
+  ['Working', 'One runs flat out. One thinks until an idea lands. One hauls logs to a roaring fire.', made({ isBusy: true }), 3],
+  ['Just fed', 'Right after Keep warm: a wave goes down the line and sparks fly, for 20 seconds.', made({ cacheLeftMs: HOUR - 3000, fedAt: START - 3000 }), 3],
+  ['Cooling', 'One shivers. One blows on the embers, and the flame jumps. One paces, worried.', made({ cacheLeftMs: 7 * 60_000 }), 3],
+  ['Cold', 'The fire is out and it snows. One is frozen stiff, one rattles, one does jumping jacks.', made({ cacheLeftMs: -12 * 60_000 }), 3],
+  ['Not lit yet', 'A new chat, nothing sent. One sleeps, one waves at you, one looks about.', made({ cacheLeftMs: null, contextTokens: null, contextPct: null, costUsd: null, effort: null }), 3],
+  ['Narrow window', 'Under 100 columns there is room for one Claude and no fire.', made({}), 1],
+]
+const PHASES = ['none', 'working', 'warm', 'cooling', 'cold']
+const LEFT = { none: null, working: 1, warm: 42 * 60_000, cooling: 7 * 60_000, cold: -12 * 60_000 }
+const QUIPS = [...PHASES, 'stuffed'].map(name => {
+  const phase = name === 'stuffed' ? 'warm' : name
+
+  return [name, [...new Set([0, 1, 2, 3].map(n => M.look({ ...facts(), contextPct: name === 'stuffed' ? 90 : 40, isBusy: phase === 'working', cacheLeftMs: LEFT[phase] }, n * 300_000).quip))]]
+})
+const PRESSES = [
+  ['feed', 'warm', 'Sends one tiny throwaway question over the conversation, so it is read back from the cache. That starts the cache\'s clock again. It costs a cache read of the whole conversation: small, not free.', '$.model.fork'],
+  ['feed', 'cold', 'The same request, but the cache is gone, so the whole conversation is written to it again at full price.', '$.model.fork'],
+  ['auto', 'warm', 'Keep warm, done for you just before the cache runs out. Off until you press it. It stops by itself after 3 times in a row (12 on a five-minute cache) with no message from you.', '$.clock.every'],
+  ['compact', 'warm', 'Runs Claude Code\'s own /compact: the chat is summarized, so every later message is smaller. On a cold cache it moves to the front as "Compact first".', '$.command.run'],
+  ['eli5', 'warm', 'Sends a message as you, asking Claude to explain its last answer in plain words.', '$.prompt.submit'],
+  ['wrapup', 'warm', 'Sends a message as you with a closing checklist: save what matters, fix wrong notes, write the next step.', '$.prompt.submit'],
+  ['update', 'warm', 'Only there when a newer Claude Code is installed than the one this chat runs on. Restarts the chat on it and reopens it.', '$.process.run'],
+]
+const card = (title, demo, what, how, uses) =>
+  `<article class="card"><h3>${title}</h3><div class="demo">${demo}</div><p><b>What it is</b>${what}</p><p><b>How it works</b>${how}</p><div class="uses">${uses.map(one => `<code>${one}</code>`).join('')}</div></article>`
+
+$('#parts').innerHTML = [
+  ['Above the prompt', [
+    card(
+      'The little Claudes',
+      `<div class="shots">${STATES.map(([name, words], i) => `<figure><pre class="raster" id="shot${i}"></pre><figcaption><b>${name}.</b> ${words}</figcaption></figure>`).join('')}</div>`,
+      'Three small Claudes round a campfire. The fire is the cache, and it is as tall as the time the cache has left. What the Claudes do tells you its state at a glance.',
+      'Each picture is a grid of half-block characters, two pixels to a character. The mod repaints only that grid, five times a second, so nothing else on screen flickers.',
+      ['Raster', '$.ui.blit', '$.clock.every'],
+    ),
+    card(
+      'The buttons',
+      PRESSES.map(([what, phase, words, call]) => `<div class="line">${button(`press:${what}:${phase}`, M.options(phase, false, NEWER).find(one => one.act === what).label)}<small>${words} <code>${call}</code></small></div>`).join(''),
+      'Only the buttons that fit the moment are on show: a new chat has Auto alone, a cold cache offers Compact first. Press one here and watch the session at the top of the page.',
+      'A press runs the action and answers in a toast. Two of them (ELI5, Wrap up) type a message for you; the rest never add to the chat.',
+      ['Button', '$.ui.toast'],
+    ),
+    card(
+      'The cache figure',
+      `<div id="cachenow"></div><br>${PHASES.map(phase => runs(M.bandRows(made({ isBusy: phase === 'working', cacheLeftMs: LEFT[phase] }), true, true)[0])).join('<br>')}`,
+      'After each message, Anthropic keeps a copy of the conversation for a while: the cache. While it is kept (warm), your next message re-reads the chat at a small part of the price. Once it runs out (cold), the next message pays full price for all of it.',
+      'Top line: the session now. Warm turns to cooling for the last fifth of its life (12 minutes of an hour, 1 minute of five). The sign changes with the word, so it reads without colour.',
+      ['$.session.usage', 'session.measure'],
+    ),
+    card(
+      'What the Claudes say',
+      QUIPS.map(([phase, list]) => `<div class="line"><span class="d">${phase}</span><span><i>${list.map(esc).join('<br>')}</i></span></div>`).join(''),
+      'One line beside the cache figure, a new one every five minutes. Past 85% context they complain about being stuffed instead.',
+      'A fixed list for each state, picked by the clock, so the words do not churn while you read.',
+      ['Text'],
+    ),
+    card(
+      'The hint line',
+      '<div id="hintshort" class="d"></div><br><div id="hintlong" class="d"></div>',
+      'One dim row under the buttons that says what each will do before you press it. Each hint starts with its button\'s icon.',
+      'Top: the short form the terminal shows, cut to fit one row. Bottom: the full form the apps and the pane show. Both follow the session above.',
+      ['Text'],
+    ),
+    card(
+      'Things it says by itself',
+      [['cooling', 'The cache starts cooling'], ['cold', 'The cache goes cold'], ['kept', 'Auto keeps it warm'], ['stopped', 'Auto reaches its limit']].map(([what, label]) => `<div class="line">${button(`show:${what}`, label)}<small>happens two seconds after you press</small></div>`).join(''),
+      'A toast is a short notice that shows for a few seconds and goes. The mod sends one when the cache starts cooling, when it goes cold, and each time Auto acts.',
+      'It looks every five seconds and speaks only when the state changes. It stays quiet for a chat under 20,000 tokens, which is too small to be worth a word.',
+      ['$.ui.toast', '$.clock.every'],
+    ),
+  ]],
+  ['Under the prompt', [
+    card(
+      'Session figures',
+      `<div id="fignow"></div><br>${['low', 'medium', 'high', 'xhigh', 'max'].map(effort => runs(M.statusRows(made({ effort }))[0])).join('<br>')}`,
+      'The model, how hard it is thinking, and the estimated cost, at the right end of the status line. Your own status line (folder, git branch) keeps the left.',
+      'Thinking has a colour for each level. Money is green. The cost is Claude Code\'s estimate at list price, not a bill. In a window too narrow for both, the figures stack under your lines.',
+      ['StatusLine', 'turn.step'],
+    ),
+    card(
+      'Heat meters',
+      '<input type="range" id="heat" min="0" max="100" value="75" aria-label="How full"><div id="heatbars"></div>',
+      'Context is how much of the chat\'s room is used. Week is how much of your seven-day allowance is used. Drag the slider: each cell has its own colour, so the far end of the bar shows how hot it is.',
+      'Context is measured against the limit that applies to you (400k here), not the model\'s full window, so the bar is honest about how close a compaction is.',
+      ['$.session.usage'],
+    ),
+    card(
+      'Room for a buddy',
+      `<div class="line">${button('toggle:hasPet', 'Buddy on / off')}<small>watch the cache row in the session above</small></div>`,
+      'A /buddy pet sits beside the prompt and speaks in a bubble over the right end of the band. The mod makes room by dropping the Claudes\' line.',
+      'It is told how wide the status row is. When that row is at least 8 columns narrower than the band, something is sitting beside the prompt. (The pet drawn here is a stand-in.)',
+      ['StatusLine'],
+    ),
+  ]],
+  ['Elsewhere', [
+    card(
+      'The pane',
+      '<div id="pane"></div><div id="panewords" class="d"></div>',
+      'The same scene as one moving picture, for the desktop and phone apps, which have no character grid. /pwbase big opens it. It follows the session above.',
+      'One star is 50,000 tokens held. The log pile is how many times Auto will still act. The flame shrinks by itself over the cache\'s whole life, so the picture is redrawn only when its words change.',
+      ['Pane', 'Svg', '$.ui.open'],
+    ),
+    card(
+      'Slash commands',
+      [['/pwbase', 'say the state in words and open the picture'], ['/pwbase now', 'keep warm now'], ['/pwbase auto', 'Auto on or off'], ['/pwbase big', 'the picture as a full pane'], ['/pwbase hide', 'hide the band, or bring it back'], ['/wrapup', 'the Wrap up button, typed']].map(([text, words]) => `<div class="line">${button(`run:${text}`, text)}<small>${words}</small></div>`).join(''),
+      'Everything a button does can also be typed. Press one here, or type it at the pretend prompt above.',
+      'The mod registers the command when the session starts and answers it with a line of text. Hidden is the one choice it remembers between sessions.',
+      ['$.command.register', 'command.run', '$.store'],
+    ),
+  ]],
+].map(([group, cards]) => `<h2>${group}</h2><div class="grid">${cards.join('')}</div>`).join('')
+
+// ---------------------------------------------------------------- drawing
+
+const PET = ' (\\_/)\n ( o.o)\n  buddy'
+const knob = (what, label, isOn) => `<button class="knob${isOn ? ' on' : ''}" data-do="${what}">${label}</button>`
+
+function render() {
+  const scene = M.look(facts(), s.now)
+  const dudes = s.isNarrow ? 1 : 3
+
+  $('#term').className = s.isNarrow ? 'narrow' : ''
+  put($('#log'), s.log.slice(-6).map(one => `<div class="${one.who}">${esc(one.text)}</div>`).join(''))
+  put($('#toast'), esc(s.toast))
+  $('#band').hidden = s.isHidden
+  put($('#dudes'), grid(M.cells(scene, frame, dudes), M.rasterColumns(dudes)))
+  put($('#bandrows'), rows(M.bandRows(scene, true, s.hasPet)))
+  put($('#buttons'), M.options(scene.phase, scene.isAuto, scene.update).map(one => button(`press:${one.act}`, one.label)).join(''))
+  put($('#hint'), esc(M.hints(scene.phase, scene.isAuto, scene.update, true)))
+  put($('#mine'), rows(M.statusRows(scene)))
+  put($('#pet'), s.hasPet ? PET : '')
+
+  put(
+    $('#knobset'),
+    `<span class="set"><span class="d">time</span>${[1, 60, 600].map(n => knob(`speed:${n}`, `${n}x`, s.speed === n)).join('')}</span>` +
+      `<span class="set"><span class="d">cache lasts</span>${knob('ttl:3600000', '1 hour', s.ttlMs === HOUR)}${knob('ttl:300000', '5 min', s.ttlMs !== HOUR)}</span>` +
+      `<span class="set"><span class="d">jump to</span>${[['none', 'not lit'], ['warm', 'warm'], ['cooling', 'cooling'], ['cold', 'cold']].map(([phase, label]) => knob(`jump:${phase}`, label, !s.isBusy && scene.phase === phase)).join('')}</span>` +
+      `<span class="set">${knob('toggle:hasPet', 'buddy', s.hasPet)}${knob('toggle:isNarrow', 'narrow window', s.isNarrow)}${knob('newer', 'update waiting', s.update !== null)}${knob('reset', 'start over', false)}</span>`,
+  )
+  put($('#clock'), `session clock +${minutes(s.now - START)}`)
+
+  STATES.forEach(([, , shot, count], i) => put($(`#shot${i}`), grid(M.cells(shot, frame, count), M.rasterColumns(count))))
+  put($('#cachenow'), runs(M.bandRows(scene, true, true)[0]))
+  put($('#hintshort'), esc(M.hints(scene.phase, scene.isAuto, scene.update, true)))
+  put($('#hintlong'), esc(M.hints(scene.phase, scene.isAuto, scene.update)))
+  put($('#fignow'), runs(M.statusRows(scene)[0]))
+  put($('#heatbars'), rows(M.statusRows({ ...scene, contextPct: Number($('#heat').value), weekPct: Number($('#heat').value) }).slice(1)))
+  // The picture moves by itself: it is written again only when the scene's words change.
+  put($('#pane'), M.drawScene(scene))
+  put($('#panewords'), esc(M.describe(scene)))
+}
+
+document.addEventListener('click', event => {
+  const [verb, a, b] = event.target.closest('[data-do]')?.dataset.do.split(':') ?? []
+
+  if (verb === 'press') {
+    // A button that is not on show right now: go to the moment it is.
+    if (a === 'update') {
+      s.update = NEWER
+    } else if (b !== undefined) {
+      const now = M.look(facts(), s.now).phase
+      const isLit = now === 'warm' || now === 'cooling'
+
+      if (a === 'feed' ? (b === 'cold' ? now !== 'cold' : !isLit) : now === 'none') {
+        jump(b)
+      }
+    }
+
+    toast(act(a))
+  } else if (verb === 'run') {
+    run(a)
+  } else if (verb === 'show') {
+    show(a)
+  } else if (verb === 'jump') {
+    jump(a)
+  } else if (verb === 'speed') {
+    s.speed = Number(a)
+  } else if (verb === 'ttl') {
+    s.ttlMs = Number(a)
+    jump(s.expiry === null ? 'none' : 'warm')
+  } else if (verb === 'toggle') {
+    s[a] = !s[a]
+  } else if (verb === 'newer') {
+    s.update = s.update === null ? NEWER : null
+  } else if (verb === 'reset') {
+    clearTimeout(toastTimer)
+    s = lived()
+  }
+
+  if (verb !== undefined) {
+    render()
+  }
+})
+
+$('#prompt').addEventListener('submit', event => {
+  event.preventDefault()
+
+  if ($('#say').value.trim() !== '') {
+    run($('#say').value)
+    $('#say').value = ''
+    render()
+  }
+})
+
+// A link can press things: index.html#press:compact:warm,toggle:hasPet
+for (const what of decodeURIComponent(location.hash.slice(1)).split(',').filter(Boolean)) {
+  const node = Object.assign(document.createElement('i'), { hidden: true })
+
+  node.dataset.do = what
+  document.body.append(node)
+  node.click()
+  node.remove()
+}
+
+const isStill =matchMedia('(prefers-reduced-motion: reduce)').matches
+
+setInterval(() => {
+  frame += isStill ? 0 : 1
+
+  // In steps of 15 pretend seconds at most, so fast time cannot jump over the moment Auto acts.
+  for (let ms = 200 * s.speed; ms > 0; ms -= 15_000) {
+    step(Math.min(ms, 15_000))
+  }
+
+  render()
+}, 200)
+render()
+
+</script>
+</html>

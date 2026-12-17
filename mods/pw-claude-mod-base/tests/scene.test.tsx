@@ -145,9 +145,9 @@ test('the band shows the figures and the buttons, with the Claudes on a terminal
     const isTerminal = surface === 'terminal'
 
     // A terminal keeps the fire's figure in the band, the rest being under the prompt; the apps get all of them.
-    expect((await ui.find({ type: 'Text', text: /cache COOLING/ }))?.text).toMatch(isTerminal ? /^△ cache COOLING · 7 min left · “/ : /^△ cache COOLING · 7 min left · \$ cost ~1\.23/)
+    expect((await ui.find({ type: 'Text', text: /cache COOLING/ }))?.text).toMatch(isTerminal ? /^△ cache COOLING · 7 min left · “/ : /^△ cache COOLING · 7 min left · \$ ~1\.23/)
     expect((await ui.find({ type: 'Text', text: /▦ context/ }))?.text).toBe(isTerminal ? undefined : '▦ context ████░░░░░░ 42% · ◷ week █░░░░░░░░░ 7%')
-    expect((await ui.find({ type: 'Text', text: /thinking high/ }))?.text ?? '').toMatch(isTerminal ? /^$/ : /^◆ fable-5-2 · ✦ thinking high/)
+    expect((await ui.find({ type: 'Text', text: /✦ high/ }))?.text ?? '').toMatch(isTerminal ? /^$/ : /^◆ fable-5-2 · ✦ high/)
     expect((await ui.findAll({ type: 'Button' })).map(one => one.props.label)).toEqual(['+ Keep warm', '↻ Auto: off', '▼ Compact', '? ELI5', '✓ Wrap up'])
     expect((await ui.find({ type: 'Text', text: /\+ renew/ }))?.text).toBe(isTerminal ? '+ renew now · ▼ shrink chat · ? explain simply · ✓ save and close' : hints('cooling', false))
     expect((await ui.findAll({ type: 'Raster' })).length).toBe(isTerminal ? 1 : 0)
@@ -164,7 +164,7 @@ test('the band shows the figures and the buttons, with the Claudes on a terminal
       props: { text: 'cwd: somewhere', isManaged: false, isWorking: false, maxRows: 5, columns },
     })
 
-    expect((await status.find({ type: 'Text', text: /thinking high/ }))?.text).toBe('◆ fable-5-2 · ✦ thinking high · $ cost ~1.23')
+    expect((await status.find({ type: 'Text', text: /✦ high/ }))?.text).toBe('◆ fable-5-2 · ✦ high · $ ~1.23')
     expect((await status.find({ type: 'Text', text: /▦ context/ }))?.text).toBe('▦ context ████░░░░░░ 42% · ◷ week █░░░░░░░░░ 7%')
     // The person's own status line is still in the tree, drawn by the engine.
     expect(JSON.stringify(await status.drawn())).toMatch(/"type":"engine"/)

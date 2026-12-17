@@ -44,7 +44,17 @@ run('npx tsc -p tsconfig.json', tools)
 
 for (const mod of mods) {
   run(`claude plugin validate "${join(root, 'mods', mod)}"`)
-  run(`claude plugin test "${join(root, 'mods', mod)}"`)
+  // A plugin with no hooks module has no mod tests; one with a lab checks itself by building.
+  if (existsSync(join(root, 'mods', mod, 'hooks'))) {
+    run(`claude plugin test "${join(root, 'mods', mod)}"`)
+  }
+
+  if (existsSync(join(root, 'mods', mod, 'lab', 'build.mjs'))) {
+    run(`node "${join(root, 'mods', mod, 'lab', 'build.mjs')}"`)
+  }
 }
+
+// The parts gallery runs the base mod's scene module: building it proves the two still fit.
+run(`node "${join(root, 'gallery', 'build.mjs')}"`)
 
 console.log(`\nAll checks passed: ${mods.join(', ')}`)

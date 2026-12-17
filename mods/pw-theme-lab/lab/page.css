@@ -18,7 +18,7 @@ h2 { margin: 0 0 8px; font-size: 11px; letter-spacing: 2px; color: var(--inactiv
 .row input[type=color] { width: 100%; height: 26px; padding: 0; border: 1px solid var(--subtle); border-radius: 5px; background: none; }
 .row input[type=range] { width: 100%; accent-color: var(--claude); }
 .row output { color: var(--text); min-width: 4ch; text-align: right; }
-#read { color: var(--inactive); margin: 2px 0 0; }
+#read { color: var(--inactive); margin: 2px 0 0; white-space: pre-line; }
 #legend section { margin-bottom: 12px; }
 #legend h3 { margin: 0; font-size: 13px; color: var(--text); }
 #legend p { margin: 1px 0 6px; color: var(--inactive); font-size: 11.5px; line-height: 1.3; }

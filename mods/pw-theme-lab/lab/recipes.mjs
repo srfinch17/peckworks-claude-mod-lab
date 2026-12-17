@@ -13,4 +13,8 @@ export const RECIPES = [
   { slug: 'sakura', name: 'PW Sakura', words: 'a soft spring morning, petals', accent: '#ff9ec4', second: '#8fd6c1', vivid: 0.5, contrast: 0.6 },
   { slug: 'forest', name: 'PW Forest', words: 'moss, bark, quiet', accent: '#7bc67b', second: '#c9a66b', vivid: 0.5, contrast: 0.6 },
   { slug: 'ghost', name: 'PW Ghost', words: 'almost no colour: only meaning keeps its hue', accent: '#c8d3e0', second: '#9fb2c8', vivid: 0.25, contrast: 0.7 },
+  { slug: 'green-phosphor', name: 'PW Green Phosphor', words: 'the other old screen: green glow on black', accent: '#4af626', second: '#b6ff8a', vivid: 0.8, contrast: 0.75 },
+  { slug: 'seventies', name: 'PW Seventies', words: 'avocado and harvest gold, a wood-panel den', accent: '#a3ad4a', second: '#e0a030', vivid: 0.55, contrast: 0.65 },
+  { slug: 'blueprint', name: 'PW Blueprint', words: 'a drafting table: blue paper, chalk-white lines', accent: '#6fa8ff', second: '#e8e4d0', vivid: 0.55, contrast: 0.75 },
+  { slug: 'aurora', name: 'PW Aurora', words: 'northern lights: green ribbons over violet sky', accent: '#7cf0c0', second: '#b48cff', vivid: 0.8, contrast: 0.7 },
 ]

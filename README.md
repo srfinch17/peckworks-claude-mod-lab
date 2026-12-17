@@ -65,21 +65,61 @@ Where something sits beside the prompt (a `/buddy` pet), its speech bubble float
 right end, so the band leaves the Claudes' own line out while it is there. In the
 desktop app the scene is a picture in a small widget, and `/pwbase big` docks it with the buttons.
 
-## The theme lab
+### pw-theme-lab
 
-`theme-lab/` turns one colour or one mood into a whole Claude Code colour theme. A recipe is four
-values (Claude's colour, your colour, how vivid, how crisp); `derive.mjs` works out every theme
-colour from it by what the colour means: Claude, you, quiet text, good, bad, careful, asking, modes,
-places, helpers, the rainbow. Good stays green, bad stays red and careful stays amber in every theme.
+Twelve colour themes for Claude Code, each made from one mood, and a way to make more without
+picking 63 colours by hand. Install it and the themes are in `/theme`, marked as from the plugin.
 
-```nnode theme-lab/build.mjs                     # check every mood, write the themes, build the page
-node theme-lab/build.mjs --no-install        # check and build the page only
-node theme-lab/build.mjs --add '<recipe>'    # also save a recipe copied from the page
+To make a new one, say the mood or a colour in any session ("make me a theme: a rainy arcade at
+night") or type `/pw-theme-lab:theme`. Claude writes a recipe of four values (Claude's colour, your
+colour, how vivid, how crisp), a script works out every theme colour from it, and the new theme
+lands in `~/.claude/themes/`, where a running session picks it up.
+
+Every colour is worked out from what it means: Claude, the usage meter, you, picking, quiet text,
+good, bad, careful, asking, modes, places, helpers, the rainbow. Good is a green, bad a red and
+careful a yellow in every theme. Where Claude's colour or yours is itself green, red or amber, those
+three step away from it in hue and lightness so they can still be told apart.
+
+What is checked, and what is not:
+
+- Each theme, and 12,960 recipes across every hue and both sliders end to end, must keep plain text,
+  quiet text, text on every painted background, and badge text readable, and the meter visible.
+- All of that is measured on a near-black terminal (`#0c0c0c`). The themes are dark themes and sit
+  on your terminal's own background: on a lighter dark one, such as a blue-grey, quiet grey text is
+  the first thing to fall under the usual 4.5 to 1.
+- Good, bad and careful differ in lightness as well as hue, bad darkest and careful lightest. That
+  helps someone who cannot tell red from green, but it is not measured for them: Claude Code's own
+  daltonized themes are the better choice there.
+
+For the maintainer, from a clone:
+
+```
+node mods/pw-theme-lab/lab/build.mjs            # check, write themes/ in the plugin, build the page
+node mods/pw-theme-lab/lab/build.mjs --live     # also write them into ~/.claude/themes, reloaded as they change
+node mods/pw-theme-lab/lab/build.mjs --add <recipe file or JSON>   # one new theme into ~/.claude/themes
 ```
 
-The themes go to `~/.claude/themes/` as `pw-<name>.json` and show in `/theme`. Open
-`theme-lab/index.html` (no server) to see a sample terminal in each mood, change a mood with four
-controls, and hover a colour to see where it is used. The starter moods are in `recipes.mjs`.
+Open `mods/pw-theme-lab/lab/index.html` (no server) to see a sample terminal in each mood, change a
+mood with four controls, roll a random one, and hover a colour to see where it is used. The page
+lists any check a mood breaks on the terminal colour picked there. The starter moods are in
+`lab/recipes.mjs`.
+## The parts gallery
+
+Open `gallery/index.html` (no server) to see every part of `pw-claude-mod-base` by itself: the
+little Claudes in each state, the buttons, the cache figure, the meters, the toasts, the pane and
+the slash commands, each with what it is, how it works and which piece of the engine draws it.
+
+A pretend session stays at the top of the page. Press a button anywhere and watch what it would do
+in a real session. Nothing on the page talks to Claude or costs anything, and the dollar and token
+figures in it are made up.
+
+The pictures, labels and hints are drawn by the mod's own `scene.ts`, so they cannot drift from the
+mod. What a press does is acted out by `gallery/page.js`. A link can press things for you:
+`index.html#press:compact:warm`.
+
+```
+node gallery/build.mjs        # after a change to the mod or the gallery
+```
 
 ## Use a mod
 
@@ -87,6 +127,7 @@ At the prompt of a Claude Code terminal session (`y` to add the marketplace, the
 
 ```
 /plugin install pw-claude-mod-base --marketplace srfinch17/peckworks-claude-mod-lab
+/plugin install pw-theme-lab --marketplace srfinch17/peckworks-claude-mod-lab
 ```
 
 Or from a clone of this repo, on the machine that will run it:

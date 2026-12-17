@@ -83,20 +83,25 @@ const HOME = { red: 25, orange: 55, yellow: 95, green: 150, cyan: 200, blue: 255
  * things in one group share a colour family, so the screen can be read by colour.
  */
 export const GROUPS = [
-  { id: 'voice', title: 'Claude', why: 'Anything that is Claude speaking or working takes the theme’s main colour.', tokens: ['claude', 'claudeShimmer', 'briefLabelClaude', 'rate_limit_fill', 'rate_limit_empty'] },
-  { id: 'you', title: 'You', why: 'Your side of the conversation takes the second colour: your messages, your input box, what you pick.', tokens: ['promptBorder', 'promptBorderShimmer', 'briefLabelYou', 'userMessageBackground', 'userMessageBackgroundHover', 'suggestion', 'selectionBg'] },
-  { id: 'quiet', title: 'Quiet', why: 'Plain text and everything that should stay out of the way: greys, tinted slightly with the main colour.', tokens: ['text', 'inverseText', 'inactive', 'inactiveShimmer', 'subtle', 'composerSidebarBackground'] },
+  { id: 'voice', title: 'Claude', why: 'Claude speaking or working (the spinner, the Claude label) takes the theme’s main colour.', tokens: ['claude', 'claudeShimmer', 'briefLabelClaude'] },
+  { id: 'meter', title: 'Usage meter', why: 'The /usage bar: filled in Claude’s colour, on a darker track of the same hue.', tokens: ['rate_limit_fill', 'rate_limit_empty'] },
+  { id: 'you', title: 'You', why: 'Your side of the conversation takes the second colour: your messages, your input box. The hover background shows in fullscreen mode only.', tokens: ['promptBorder', 'promptBorderShimmer', 'briefLabelYou', 'userMessageBackground', 'userMessageBackgroundHover'] },
+  { id: 'pick', title: 'Picking', why: 'What is offered or picked, also in the second colour: autocomplete suggestions, the highlighted row in a picker, and text selected with the mouse (fullscreen mode only).', tokens: ['suggestion', 'selectionBg'] },
+  { id: 'quiet', title: 'Quiet', why: 'Plain text and everything that should stay out of the way: greys, tinted slightly with the main colour. The last is the side panel’s background (fullscreen mode only).', tokens: ['text', 'inverseText', 'inactive', 'inactiveShimmer', 'subtle', 'composerSidebarBackground'] },
   { id: 'good', title: 'Good', why: 'It worked, it was added. Always a green, leaning toward the theme.', tokens: ['success', 'diffAdded', 'diffAddedDimmed', 'diffAddedWord'] },
   { id: 'bad', title: 'Bad', why: 'It failed, it was removed. Always a red.', tokens: ['error', 'diffRemoved', 'diffRemovedDimmed', 'diffRemovedWord'] },
   { id: 'care', title: 'Careful', why: 'Look before going on: warnings, and auto mode running by itself. Always a yellow or amber.', tokens: ['warning', 'warningShimmer'] },
   { id: 'ask', title: 'Asking you', why: 'Claude has stopped and needs an answer.', tokens: ['permission', 'permissionShimmer'] },
-  { id: 'modes', title: 'Modes', why: 'Which mode the session is in. Each mode has its own hue, all at one brightness, so none shouts.', tokens: ['planMode', 'autoAccept', 'bashBorder', 'bashMessageBackgroundColor', 'fastMode', 'fastModeShimmer', 'effortUltra'] },
-  { id: 'places', title: 'Places', why: 'Things outside the chat: memory notes, the editor, a merged pull request.', tokens: ['remember', 'memoryBackgroundColor', 'ide', 'merged'] },
+  { id: 'modes', title: 'Modes', why: 'Which mode the session is in. Each mode has its own hue, all at one brightness, so none shouts.', tokens: ['planMode', 'autoAccept', 'bashBorder', 'fastMode', 'fastModeShimmer', 'effortUltra'] },
+  { id: 'places', title: 'Places', why: 'Things outside the chat: memory notes, shell commands you ran, the editor, a merged pull request.', tokens: ['remember', 'memoryBackgroundColor', 'bashMessageBackgroundColor', 'ide', 'merged'] },
   { id: 'agents', title: 'Helpers', why: 'Each helper agent’s name colour: eight hues at one brightness, so they tell apart without one looking more important.', tokens: ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'pink'].map(c => `${c}_FOR_SUBAGENTS_ONLY`) },
   { id: 'rainbow', title: 'Rainbow', why: 'The ultrathink rainbow, at the theme’s own brightness and strength.', tokens: ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet'].flatMap(c => [`rainbow_${c}`, `rainbow_${c}_shimmer`]) },
 ]
 
 export const TOKENS = GROUPS.flatMap(group => group.tokens)
+
+// How many degrees of hue a signal keeps between itself and Claude's colour or yours.
+const CLEAR = 26
 
 /** The four values a recipe may leave out. */
 export const DEFAULTS = { vivid: 0.7, contrast: 0.7 }
@@ -116,25 +121,59 @@ export function derive(recipe) {
   const up = (crisp - 0.7) * 0.1
   const fg = 0.75 + up
   // A near-grey accent gives a near-grey theme: its own strength caps the main colours.
-  const aC = Math.min(Math.max(a.C, 0.02), cMax * 1.15)
-  const sC = Math.min(Math.max(s.C, 0.02), cMax)
-  const tint = Math.min(0.018, 0.006 + a.C * 0.08)
+  // A grey, black or white has no hue: the number read from one is rounding noise. It gets no colour, and nothing leans to it.
+  const isGrey = a.C < 0.01
+  const aC = isGrey ? 0 : Math.min(Math.max(a.C, 0.02), cMax * 1.15)
+  const sC = s.C < 0.01 ? 0 : Math.min(Math.max(s.C, 0.02), cMax)
+  const tint = isGrey ? 0 : Math.min(0.018, 0.006 + a.C * 0.08)
+  const toTheme = (home, by, limit) => (isGrey ? home : lean(home, a.H, by, limit))
+  // Claude's lightness. The floor holds after the contrast shift: a soft theme may not push a purple too dark to read.
+  const claudeLight = clamp(clamp(a.L, 0.64, 0.82) + up, 0.69, 0.87)
+  // The two voices that have a colour of their own, as [hue, lightness]: Claude's, and yours.
+  const voices = [aC === 0 ? [] : [[a.H, claudeLight]], sC === 0 ? [] : [[s.H, fg + 0.04]]].flat()
+  // A signal's hue: its home, leaning a little to the theme, then stepped clear of Claude's colour and yours,
+  // so a green Claude is not read as "it worked". It never leaves home by more than `reach`: red stays a red.
+  const signal = (home, by, limit, reach) => {
+    let hue = toTheme(home, by, limit)
+
+    for (const [voiceHue] of voices) {
+      const gap = turn(voiceHue, hue)
+
+      if (Math.abs(gap) < CLEAR) {
+        hue = (voiceHue + (gap < 0 ? -CLEAR : CLEAR) + 360) % 360
+      }
+    }
+
+    return (home + clamp(turn(home, hue), -reach, reach) + 360) % 360
+  }
+  // Where hue could not step clear (it may not leave home far), lightness does: bad goes darker than the voice, good and careful lighter.
+  const tone = (light, hue, way) => {
+    for (const [voiceHue, voiceLight] of voices) {
+      if (Math.abs(turn(voiceHue, hue)) < CLEAR - 1 && Math.abs(light - voiceLight) < 0.1) {
+        light = clamp(voiceLight + way * 0.1, 0.64, 0.93)
+      }
+    }
+
+    return light
+  }
   // Green leans least: a little way toward yellow it turns olive, and stops reading as "it worked".
-  const good = lean(HOME.green, a.H, 0.2, 9)
-  const bad = lean(HOME.red, a.H, 0.2, 14)
-  const care = lean(HOME.yellow - 10, a.H, 0.2, 14)
+  // The three reaches keep good, careful and bad apart from each other wherever each ends up.
+  const good = signal(HOME.green, 0.2, 9, 14)
+  const bad = signal(HOME.red, 0.2, 10, 10)
+  const care = signal(HOME.yellow - 10, 0.2, 11, 11)
   // A mode's hue: its home, leaning a little to the theme.
-  const mode = home => lean(home, a.H, 0.15, 18)
+  const mode = home => toTheme(home, 0.15, 18)
   const bash = mode(HOME.pink)
   const memory = mode(HOME.blue + 10)
   const o = {}
 
   // Claude: the accent as given, kept inside a readable band of lightness.
-  o.claude = oklch(clamp(a.L, 0.64, 0.82) + up, aC, a.H)
-  o.claudeShimmer = oklch(clamp(a.L, 0.64, 0.82) + 0.13 + up, aC * 0.7, a.H)
+  o.claude = oklch(claudeLight, aC, a.H)
+  o.claudeShimmer = oklch(claudeLight + 0.13, aC * 0.7, a.H)
   o.briefLabelClaude = o.claude
-  o.rate_limit_fill = oklch(0.7 + up, aC, a.H)
-  o.rate_limit_empty = oklch(0.33, Math.min(aC, 0.035), a.H)
+  // The empty part must show on the terminal and the fill must show on the empty part: three steps of lightness.
+  o.rate_limit_fill = oklch(0.82 + up * 0.5, aC, a.H)
+  o.rate_limit_empty = oklch(0.42, Math.min(aC, 0.035), a.H)
 
   // You: the second colour. The input border is on screen all day, so it is the calmest of them.
   o.promptBorder = oklch(0.58 + up, sC * 0.55, s.H)
@@ -154,16 +193,20 @@ export function derive(recipe) {
   o.composerSidebarBackground = oklch(0.2, tint, a.H)
 
   // Good, bad, careful: hues that keep their meaning. Backgrounds are dark enough for text to sit on.
-  o.success = oklch(fg + 0.04, cMax, good)
+  // The three sit at three lightnesses, bad darkest and careful lightest: someone who cannot tell red from green still has that.
+  const goodLight = tone(fg + 0.05, good, 1)
+  const careLight = Math.min(0.96, Math.max(tone(fg + 0.13, care, 1), goodLight + 0.06))
+
+  o.success = oklch(goodLight, cMax, good)
   o.diffAdded = oklch(0.34, Math.min(cMax, 0.085), good)
   o.diffAddedDimmed = oklch(0.26, 0.04, good)
-  o.diffAddedWord = oklch(0.46, Math.min(cMax * 1.2, 0.13), good)
-  o.error = oklch(fg - 0.04, cMax * 1.1, bad)
+  o.diffAddedWord = oklch(0.44,Math.min(cMax * 1.2, 0.13), good)
+  o.error = oklch(tone(fg - 0.04, bad, -1), cMax * 1.1, bad)
   o.diffRemoved = oklch(0.34, Math.min(cMax, 0.095), bad)
   o.diffRemovedDimmed = oklch(0.26, 0.045, bad)
   o.diffRemovedWord = oklch(0.46, Math.min(cMax * 1.2, 0.14), bad)
-  o.warning = oklch(fg + 0.08, cMax, care)
-  o.warningShimmer = oklch(fg + 0.17, cMax * 0.6, care)
+  o.warning = oklch(careLight, cMax, care)
+  o.warningShimmer = oklch(Math.min(0.98, careLight + 0.07), cMax * 0.6, care)
 
   // Asking you: a blue-violet that is none of the signals above.
   o.permission = oklch(fg, cMax, mode(HOME.indigo - 10))
@@ -186,7 +229,7 @@ export function derive(recipe) {
 
   // Helpers and the rainbow: named hues, so they stay near home, at the theme's brightness and strength.
   for (const name of ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'pink']) {
-    o[`${name}_FOR_SUBAGENTS_ONLY`] = oklch(fg, cMax, lean(HOME[name], a.H, 0.08, 8))
+    o[`${name}_FOR_SUBAGENTS_ONLY`] = oklch(fg, cMax, toTheme(HOME[name], 0.08, 8))
   }
 
   for (const name of ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet']) {
@@ -195,6 +238,44 @@ export function derive(recipe) {
   }
 
   return { name: recipe.name, base: 'dark', overrides: o }
+}
+
+/** The terminal background the promises are checked against when none is given. */
+export const BG = '#0c0c0c'
+
+/**
+ * What a theme gets wrong, one plain line each; empty when it keeps every promise.
+ * build.mjs refuses a mood that returns any, and the page's Random rolls again until there are none.
+ */
+export function problems(theme, bg = BG) {
+  const o = theme.overrides
+  const out = []
+  const need = (value, floor, what) => value >= floor || out.push(`${what}: ${value.toFixed(2)}, needs ${floor}`)
+  // Hues round the wheel: how far apart two are, in degrees.
+  const apart = (a, b) => Math.abs(turn(hexToOklch(a).H, hexToOklch(b).H))
+
+  // Readable: plain and quiet text on the terminal, text on every background a theme paints, badge text on its badge.
+  need(contrast(o.text, bg), 10, 'text on the terminal')
+  need(contrast(o.inactive, bg), 4.5, 'quiet text on the terminal')
+
+  for (const back of ['diffAdded', 'diffRemoved', 'diffAddedWord', 'diffRemovedWord', 'userMessageBackground', 'userMessageBackgroundHover', 'bashMessageBackgroundColor', 'memoryBackgroundColor', 'selectionBg', 'composerSidebarBackground']) {
+    need(contrast(o.text, o[back]), 4.5, `text on ${back}`)
+  }
+
+  for (const front of ['claude', 'success', 'error', 'warning', 'permission', 'planMode', 'autoAccept', 'bashBorder', 'suggestion', 'remember', 'merged', 'ide', 'fastMode', 'effortUltra']) {
+    need(contrast(o[front], bg), 4.5, `${front} on the terminal`)
+    need(contrast(o.inverseText, o[front]), 4.5, `badge text on ${front}`)
+  }
+
+  // Meaning survives the mood: good, bad and careful never drift into each other, in any theme.
+  need(apart(o.success, o.error), 80, 'good and bad apart, in degrees of hue')
+  need(apart(o.warning, o.error), 35, 'careful and bad apart, in degrees of hue')
+  need(apart(o.warning, o.success), 35, 'careful and good apart, in degrees of hue')
+  // A meter must show its fill.
+  need(contrast(o.rate_limit_fill, o.rate_limit_empty), 3, 'the meter fill on its empty part')
+  need(contrast(o.rate_limit_empty, bg), 2, 'the meter’s empty part on the terminal')
+
+  return out
 }
 
 /** The five colours that sum a theme up, for a card: Claude, you, good, bad, careful. */

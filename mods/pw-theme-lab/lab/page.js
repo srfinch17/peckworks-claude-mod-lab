@@ -1,5 +1,5 @@
 // The page's own script. build.mjs puts derive.mjs (its exports made plain) and RECIPES above this.
-/* global derive, GROUPS, swatches, contrast, RECIPES, DEFAULTS */
+/* global derive, GROUPS, swatches, contrast, oklch, problems, RECIPES, DEFAULTS */
 
 const $ = id => document.getElementById(id)
 const stage = $('stage')
@@ -27,7 +27,10 @@ function apply() {
   // How readable plain text is on the terminal's background: under 7 is worth a look.
   const ratio = contrast(theme.overrides.text, $('bg').value)
 
-  $('read').textContent = `text on background ${ratio.toFixed(1)} : 1${ratio < 7 ? ' (low)' : ''}`
+  // The same checks the build runs, against the background picked here.
+  const wrong = problems(theme, $('bg').value)
+
+  $('read').textContent = `text on background ${ratio.toFixed(1)} : 1${ratio < 7 ? ' (low)' : ''}${wrong.length ? `\n${wrong.length} hard to read or tell apart:\n${wrong.join('\n')}` : '\nevery check passes'}`
   $('recipe').value = JSON.stringify({ ...recipe, slug: slugOf(current.name) })
   $('json').value = JSON.stringify(theme, null, 2)
 
@@ -57,7 +60,40 @@ function load(recipe) {
   apply()
 }
 
+// A mood nobody picked: any colours, rolled again until every check passes on the background picked here.
+function roll() {
+  const between = (lo, hi) => lo + Math.random() * (hi - lo)
+  const step = x => Math.round(x * 20) / 20
+  let best
+  let fewest = Infinity
+
+  for (let tries = 0; tries < 50; tries += 1) {
+    const accent = oklch(between(0.66, 0.82), between(0.05, 0.22), between(0, 360))
+
+    // Half the time your colour is worked out from Claude's, half the time it is its own roll.
+    const recipe = { name: `PW Roll ${accent.slice(1)}`, words: 'rolled at random', accent, second: Math.random() < 0.5 ? undefined : oklch(between(0.7, 0.85), between(0.05, 0.2), between(0, 360)), vivid: step(between(0.3, 1)), contrast: step(between(0.5, 0.9)) }
+
+    const wrong = problems(derive(recipe), $('bg').value).length
+
+    // On a terminal colour the engine cannot serve (a light one: it makes dark themes), no roll passes: keep the least bad.
+    if (wrong < fewest) {
+      best = recipe
+      fewest = wrong
+    }
+
+    if (wrong === 0) {
+      break
+    }
+  }
+
+  return best
+}
+
 document.addEventListener('click', e => {
+  if (e.target.closest('#roll')) {
+    load(roll())
+  }
+
   const pick = e.target.closest('[data-pick]')
 
   if (pick) {

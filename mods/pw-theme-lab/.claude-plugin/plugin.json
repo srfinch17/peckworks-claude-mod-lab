@@ -1,0 +1,7 @@
+{
+  "name": "pw-theme-lab",
+  "version": "0.1.0",
+  "description": "Twelve colour themes made from a mood each, and a skill that turns a mood or one colour you name into a new theme",
+  "author": { "name": "peckworks" },
+  "license": "MIT"
+}

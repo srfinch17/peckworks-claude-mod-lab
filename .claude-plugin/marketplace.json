@@ -7,6 +7,10 @@
     {
       "name": "pw-claude-mod-base",
       "source": "./mods/pw-claude-mod-base"
+    },
+    {
+      "name": "pw-theme-lab",
+      "source": "./mods/pw-theme-lab"
     }
   ]
 }
