@@ -83,7 +83,13 @@ controls, and hover a colour to see where it is used. The starter moods are in `
 
 ## Use a mod
 
-From a clone of this repo, on the machine that will run it:
+At the prompt of a Claude Code terminal session (`y` to add the marketplace, then pick a scope):
+
+```
+/plugin install pw-claude-mod-base --marketplace srfinch17/peckworks-claude-mod-lab
+```
+
+Or from a clone of this repo, on the machine that will run it:
 
 ```
 claude plugin marketplace add <path to this folder>
