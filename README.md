@@ -67,7 +67,9 @@ claude plugin marketplace add <path to this folder>
 claude plugin install pw-claude-mod-base@peckworks-claude-mod-lab
 ```
 
-Installed this way the mod is read from this folder, so an edit here shows after `/reload-plugins`.
+Installed this way the mod is a copy taken from the last commit. After a change: raise the version in the
+mod's `plugin.json`, commit, then run `claude plugin marketplace update peckworks-claude-mod-lab` and
+`claude plugin update pw-claude-mod-base@peckworks-claude-mod-lab`, and restart Claude Code.
 
 To try one for a single session without installing:
 
