@@ -17,6 +17,8 @@ export type Scene = {
   contextPct: number | null
   /** The session's estimated cost in US dollars; null where the host keeps none. */
   costUsd: number | null
+  /** How much of the account's seven-day usage window is used, 0 to 100; null when it reports none, absent in a scene an older version stored. */
+  weekPct?: number | null
   isAuto: boolean
   /** Renewals auto feed will still do by itself. */
   logsLeft: number

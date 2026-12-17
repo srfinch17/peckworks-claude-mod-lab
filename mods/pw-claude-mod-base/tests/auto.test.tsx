@@ -9,7 +9,7 @@ const FIVE_MIN = 300_000
 
 // Stands in for the engine beneath the mod: a five-minute cache that the session itself never
 // renews, and a keep-warm request answered by `fork`. Gives back how many requests went out.
-function world(on: On, fork: () => unknown) {
+function world(on: On, fork: () => unknown, rateLimits: { kind: string; percentUsed: number }[] = []) {
   const sent = { count: 0 }
 
   mock.store(on)
@@ -18,7 +18,7 @@ function world(on: On, fork: () => unknown) {
   on('session.info', () => ({ value: { transcriptPath: '' } }))
   on('session.model', () => ({ value: 'claude-fable-5-2' }))
   on('session.usage', () => ({
-    value: { startedAt: NOW, context: { window: 1_000_000, tokens: 300_000, percent: 30 }, rateLimits: [], promptCache: { isWarm: true, expiresAt: NOW + FIVE_MIN, ttl: '5m' as const } },
+    value: { startedAt: NOW, context: { window: 1_000_000, tokens: 300_000, percent: 30 }, rateLimits, promptCache: { isWarm: true, expiresAt: NOW + FIVE_MIN, ttl: '5m' as const } },
   }))
   on('ui.toast', () => ({ value: undefined }))
   on('model.fork', () => {
@@ -49,6 +49,27 @@ test('Auto renews a five-minute cache 12 times with no message from the person, 
   // Twenty lifetimes on, with nobody there: 12 in all, and not one more.
   await clock.advance(20 * FIVE_MIN)
   expect(sent.count).toBe(12)
+})
+
+test('the week figure is the seven-day window the engine reports, not the five-hour one', async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+
+  world(on, () => ({ isAnswered: true, text: 'ok' }), [{ kind: 'five_hour', percentUsed: 80 }, { kind: 'seven_day', percentUsed: 41.6 }])
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  // The first look runs 200 ms after the start.
+  await clock.advance(300)
+
+  const ui = await $.ui.mount({
+    plugin: 'pw-claude-mod-base',
+    component: 'AbovePrompt',
+    requestId: 'band',
+    surface: 'desktop',
+    props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 5, bodyColumns: 120, scroll: { offset: 0, bodyRows: 5 }, view: {} },
+  })
+
+  expect((await ui.find({ type: 'Text', text: /week/ }))?.text).toMatch(/◷ week ████░░░░░░ 42%$/)
+  await ui.unmount()
 })
 
 test('a keep-warm request that fails turns Auto off instead of trying again every five seconds', async ($, on) => {

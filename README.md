@@ -17,14 +17,16 @@ What it shows:
 | Model | the session's model, as `/model` names it |
 | Thinking | the thinking level of the last request (`--` before the first) |
 | Context | how full the context window is, as a meter and a percentage |
+| Week | how much of the account's seven-day usage window is used (`--` when the account reports none) |
 | Cost | the engine's estimate for the session at list price. Not a bill |
 | Cache | warm, cooling (the last fifth of its life), cold, or in use, with the time left |
 | The Claudes | each has its own act for every state. Warm: one roasts a marshmallow and eats it, one dances, one juggles sparks. Working: one runs, one thinks until the idea lands, one hauls logs. Fed: a wave down the line. Cooling: one shivers, one blows on the embers, one paces. Cold: snow falls, one is frozen under a snow cap, one rattles, one does jumping jacks. Nothing sent yet: one sleeps, one waves, one looks about |
 
 Each figure has its own colour: the model in Claude orange, thinking by level (green low, cyan
-medium, violet high, pink above that), context green then amber from 60% and red from 85%, cost
-in gold, and the cache green while warm, amber while cooling, blue when cold, cyan while in use.
-Labels are dim, so the values stand out.
+medium, violet high, pink above that), context and week green then amber from 60% and red from
+85%, cost in gold, and the cache green while warm, amber while cooling, blue when cold, cyan while
+in use. Labels are dim, so the values stand out. Each figure is led by a small sign in its colour;
+the cache's sign is a triangle, filled while warm and hollow while cooling.
 
 Under the buttons a dim line says what each one will do before you press it, each hint led by its
 button's icon.
@@ -49,7 +51,8 @@ Buttons, in the band and in the pane:
   you have trusted, or Claude Code refuses to run it in the background.
 
 The command is `/pwbase`, with one word after it: `now` (keep warm), `auto` (auto on or
-off), `big` (the full pane), `hide` (the band off or on; this one choice is remembered across sessions).
+off), `big` (the full pane), `hide` (the band off or on; this one choice is remembered across sessions, and while it is off
+nothing of the mod's figures shows, so keep them in your status line if you hide the band often).
 
 In a terminal the Claudes are drawn as a small grid of coloured cells beside three lines of
 figures (three Claudes and the fire on a wide terminal, one Claude on a narrow one). In the

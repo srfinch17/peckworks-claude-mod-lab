@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { cells, describe, drawScene, hints, look, options, RASTER_ROWS, rasterColumns } from '../hooks/scene'
+import { bandRows, cells, describe, drawScene, hints, look, options, RASTER_ROWS, rasterColumns } from '../hooks/scene'
 import type { Facts } from '../hooks/scene'
 import type { Prefs, View } from '../types'
 
@@ -12,6 +12,7 @@ const facts = (over: Partial<Facts>): Facts => ({
   contextPct: 42,
   contextTokens: 312_000,
   costUsd: 1.234,
+  weekPct: 7.4,
   cacheLeftMs: 42 * 60_000,
   cacheTtlMs: HOUR,
   recacheTokens: null,
@@ -53,6 +54,10 @@ test('the figures are rounded to what the words show, and missing ones say so', 
   // Auto feed's logs: what it will still do by itself.
   expect(left(60_000, { isAuto: true, renewals: 1 }).logsLeft).toBe(2)
   expect(left(60_000, { isAuto: true, cacheTtlMs: 300_000, renewals: 3 }).logsLeft).toBe(9)
+  // The week's usage is rounded; an account that reports none, and a scene stored before the figure existed, say so.
+  expect(scene.weekPct).toBe(7)
+  expect(bandRows(left(null, { weekPct: null }))[1]?.map(run => run.text).join('')).toMatch(/week --$/)
+  expect(bandRows({ ...scene, weekPct: undefined })[1]?.map(run => run.text).join('')).toMatch(/week --$/)
   // A stuffed context has its own lines.
   expect(left(42 * 60_000, { contextPct: 91 }).quip).toMatch(/stuffed|pop|burst/)
 })
@@ -125,8 +130,9 @@ test('the band shows the figures and the buttons, with the Claudes on a terminal
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...BAND, surface })
 
-    expect((await ui.find({ type: 'Text', text: /cache COOLING/ }))?.text).toMatch(/context ████░░░░░░ 42% · cost ~\$1\.23/)
-    expect((await ui.find({ type: 'Text', text: /thinking high/ }))?.text).toMatch(/^fable-5-2 · thinking high/)
+    expect((await ui.find({ type: 'Text', text: /cache COOLING/ }))?.text).toMatch(/^△ cache COOLING · 7 min left · ● cost ~\$1\.23/)
+    expect((await ui.find({ type: 'Text', text: /▦ context/ }))?.text).toBe('▦ context ████░░░░░░ 42% · ◷ week █░░░░░░░░░ 7%')
+    expect((await ui.find({ type: 'Text', text: /thinking high/ }))?.text).toMatch(/^◆ fable-5-2 · ✦ thinking high/)
     expect((await ui.findAll({ type: 'Button' })).map(one => one.props.label)).toEqual(['+ Keep warm', '↻ Auto: off', '▼ Compact', '? ELI5', '✓ Wrap up'])
     expect((await ui.find({ type: 'Text', text: /renew the cache now/ }))?.text).toBe(hints('cooling', false))
     expect((await ui.findAll({ type: 'Raster' })).length).toBe(surface === 'terminal' ? 1 : 0)

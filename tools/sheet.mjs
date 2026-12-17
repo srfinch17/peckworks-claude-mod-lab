@@ -14,7 +14,7 @@ const { look, drawScene, describe, cells, rasterColumns, bandRows, options, hint
 
 const NOW = 1_800_000_000_000
 const HOUR = 3_600_000
-const facts = over => ({ model: 'claude-fable-5-2', effort: 'high', contextPct: 42, contextTokens: 312_000, costUsd: 1.23, cacheLeftMs: 42 * 60_000, cacheTtlMs: HOUR, recacheTokens: null, isBusy: false, isAuto: false, renewals: 0, fedAt: null, ...over })
+const facts = over => ({ model: 'claude-fable-5-2', effort: 'high', contextPct: 42, contextTokens: 312_000, costUsd: 1.23, weekPct: 7, cacheLeftMs: 42 * 60_000, cacheTtlMs: HOUR, recacheTokens: null, isBusy: false, isAuto: false, renewals: 0, fedAt: null, ...over })
 const cases = {
   'just fed (a log flies in, they cheer)': facts({ cacheLeftMs: HOUR - 3000, fedAt: NOW - 3000 }),
   'warm, 42 min left of an hour': facts({}),

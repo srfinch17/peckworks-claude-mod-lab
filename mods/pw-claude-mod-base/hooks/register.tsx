@@ -66,6 +66,8 @@ async function redraw($: EngineInterface): Promise<{ scene: Scene; leftMs: numbe
       contextPct: usage.context.percent ?? null,
       contextTokens: usage.context.tokens ?? null,
       costUsd: usage.cost?.usd ?? null,
+      // An account may report no seven-day window, or no list at all.
+      weekPct: (usage.rateLimits ?? []).find(one => one.kind === 'seven_day')?.percentUsed ?? null,
       cacheLeftMs: leftMs,
       cacheTtlMs: ttlMs,
       recacheTokens: cache?.recacheTokens ?? null,

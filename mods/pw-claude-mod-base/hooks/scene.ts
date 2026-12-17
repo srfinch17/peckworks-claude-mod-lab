@@ -29,6 +29,8 @@ export type Facts = {
   contextPct: number | null
   contextTokens: number | null
   costUsd: number | null
+  /** How much of the account's seven-day usage window is used, 0 to 100; null or absent when the account reports none. */
+  weekPct?: number | null
   /** Milliseconds until the cache runs out, negative once it has; null while nothing is cached. */
   cacheLeftMs: number | null
   cacheTtlMs: number
@@ -94,6 +96,7 @@ export function look(facts: Facts, now: number): Scene {
     effort: facts.effort ?? '--',
     contextPct,
     costUsd: facts.costUsd === null ? null : Math.round(facts.costUsd * 100) / 100,
+    weekPct: facts.weekPct == null ? null : Math.round(facts.weekPct),
     isAuto: facts.isAuto,
     logsLeft: facts.isAuto ? Math.max(0, cap(facts.cacheTtlMs) - facts.renewals) : 0,
     isFresh: (phase === 'warm' || phase === 'cooling') && facts.fedAt !== null && now - facts.fedAt < 20_000,
@@ -153,30 +156,46 @@ const PHASE_COLOR = { none: DIM, working: CYAN, warm: GREEN, cooling: AMBER, col
 const EFFORT_COLOR: Record<string, string> = { low: '#8fd3a8', medium: CYAN, high: '#b48cff', xhigh: '#ff6ad5', max: '#ff6ad5' }
 const GOLD = '#ffd23a'
 /** Green with room to spare, amber from 60%, red from 85%. */
-const fullColor = (scene: Scene) => ((scene.contextPct ?? 0) >= 85 ? RED : (scene.contextPct ?? 0) >= 60 ? AMBER : GREEN)
+const pctColor = (pct: number | null | undefined) => ((pct ?? 0) >= 85 ? RED : (pct ?? 0) >= 60 ? AMBER : GREEN)
+const fullColor = (scene: Scene) => pctColor(scene.contextPct)
+// One small sign a figure, in the figure's own colour. The cache's sign is a triangle: filled while warm, hollow while cooling.
+const CACHE_SIGN = { none: '○', working: '◉', warm: '▲', cooling: '△', cold: '✻' } as const
 
-/** The band's two lines of figures as coloured runs. The sheet draws the same runs. */
+/** The band's three lines of figures as coloured runs, as many as the Claudes are tall. The sheet draws the same runs. */
 export function bandRows(scene: Scene): Run[][] {
   const dot: Run = { text: ' · ', isDim: true }
+  const effortColor = EFFORT_COLOR[scene.effort] ?? CYAN
+  // Absent in a scene an older version stored.
+  const week = scene.weekPct ?? null
 
   return [
     [
+      { text: '◆ ', color: CLAUDE },
       { text: scene.model, color: CLAUDE, isBold: true },
       dot,
+      { text: '✦ ', color: effortColor },
       { text: 'thinking ', isDim: true },
-      { text: scene.effort, color: EFFORT_COLOR[scene.effort] ?? CYAN },
+      { text: scene.effort, color: effortColor },
       dot,
       { text: `“${scene.quip}”`, isDim: true, isItalic: true },
     ],
     [
+      { text: '▦ ', color: fullColor(scene) },
       { text: 'context ', isDim: true },
       { text: `${bar(scene.contextPct, 10)} ${contextWords(scene)}`, color: fullColor(scene) },
       dot,
-      { text: 'cost ', isDim: true },
-      { text: costWords(scene), color: GOLD },
-      dot,
+      { text: '◷ ', color: pctColor(week) },
+      { text: 'week ', isDim: true },
+      { text: week === null ? '--' : `${bar(week, 10)} ${week}%`, color: pctColor(week) },
+    ],
+    [
+      { text: `${CACHE_SIGN[scene.phase]} `, color: PHASE_COLOR[scene.phase] },
       { text: 'cache ', isDim: true },
       { text: cacheWords(scene), color: PHASE_COLOR[scene.phase], isBold: true },
+      dot,
+      { text: '● ', color: GOLD },
+      { text: 'cost ', isDim: true },
+      { text: costWords(scene), color: GOLD },
     ],
   ]
 }
