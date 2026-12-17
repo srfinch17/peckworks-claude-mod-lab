@@ -51,12 +51,35 @@ Buttons, in the band and in the pane:
   you have trusted, or Claude Code refuses to run it in the background.
 
 The command is `/pwbase`, with one word after it: `now` (keep warm), `auto` (auto on or
-off), `big` (the full pane), `hide` (the band off or on; this one choice is remembered across sessions, and while it is off
-nothing of the mod's figures shows, so keep them in your status line if you hide the band often).
+off), `big` (the full pane), `hide` (the band off or on; this one choice is remembered across sessions).
 
-In a terminal the Claudes are drawn as a small grid of coloured cells beside three lines of
-figures (three Claudes and the fire on a wide terminal, one Claude on a narrow one). In the
+In a terminal the band is three rows tall: the Claudes, drawn as a small grid of coloured cells
+(three and the fire on a wide terminal, one on a narrow one), and beside them the cache's figure
+with what the Claudes say about it, the buttons, and a one-line hint of a few words a button. The
+other figures (model, thinking, cost, context, week) are drawn in the status line under the
+prompt, at its right end, beside whatever your own status line command prints; where that leaves
+no room they go under it. They stay there when the band is hidden. Money is green, and the context and week meters run
+cool to hot: each cell has its own colour, so a meter near its limit shows red at its far end.
+
+Where something sits beside the prompt (a `/buddy` pet), its speech bubble floats over the band's
+right end, so the band leaves the Claudes' own line out while it is there. In the
 desktop app the scene is a picture in a small widget, and `/pwbase big` docks it with the buttons.
+
+## The theme lab
+
+`theme-lab/` turns one colour or one mood into a whole Claude Code colour theme. A recipe is four
+values (Claude's colour, your colour, how vivid, how crisp); `derive.mjs` works out every theme
+colour from it by what the colour means: Claude, you, quiet text, good, bad, careful, asking, modes,
+places, helpers, the rainbow. Good stays green, bad stays red and careful stays amber in every theme.
+
+```nnode theme-lab/build.mjs                     # check every mood, write the themes, build the page
+node theme-lab/build.mjs --no-install        # check and build the page only
+node theme-lab/build.mjs --add '<recipe>'    # also save a recipe copied from the page
+```
+
+The themes go to `~/.claude/themes/` as `pw-<name>.json` and show in `/theme`. Open
+`theme-lab/index.html` (no server) to see a sample terminal in each mood, change a mood with four
+controls, and hover a colour to see where it is used. The starter moods are in `recipes.mjs`.
 
 ## Use a mod
 

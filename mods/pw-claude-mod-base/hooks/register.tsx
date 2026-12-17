@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Prefs, Scene, View } from '../types'
-import { bandRows, cap, cells, describe, drawScene, hints, look, options, PROMPTS, RASTER_ROWS, rasterColumns, thousands } from './scene'
+import { bandRows, cap, cells, describe, drawScene, hints, look, options, shownWidth, statusRows, PROMPTS, RASTER_ROWS, rasterColumns, thousands } from './scene'
 import type { Act } from './scene'
 
 const PANE = 'pw-base'
@@ -38,6 +38,10 @@ let toldPhase: Scene['phase'] | null = null
 let shown: Scene | null = null
 let band: { id: string; dudes: number } | null = null
 let frame = 0
+// The width the row under the prompt was last given. Something beside the prompt (a /buddy pet) takes its room from that row.
+let statusColumns: number | null = null
+// The band's width less the row's, from which something is taken to be beside the prompt.
+const PET_ROOM = 8
 
 const minutes = (ms: number) => (ms < 90_000 ? `${Math.round(ms / 1000)} s` : `${Math.round(ms / 60_000)} min`)
 
@@ -382,7 +386,8 @@ export const register: Register = on => {
     return next(e)
   })
 
-  // The band above the prompt: the Claudes (a terminal draws them as a cell grid), three lines of figures, the buttons.
+  // The band above the prompt. On a terminal: the Claudes as a cell grid, and beside them three rows as tall as they
+  // are (the fire's figure, the buttons, a short hint), the session's figures being under the prompt. Elsewhere: all of it.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const now = await read($, view)
     const mine = await read($, prefs)
@@ -393,9 +398,10 @@ export const register: Register = on => {
     }
 
     const { Box, Button, Text } = $.ui.resolve(e)
+    const isTerminal = e.surface === 'terminal'
     const figures = (
       <Box flexDirection="column">
-        {bandRows(scene).map(row => (
+        {bandRows(scene, isTerminal, isTerminal && statusColumns !== null && e.props.bodyColumns + 5 - statusColumns >= PET_ROOM).map(row => (
           <Text wrap="truncate-end">
             {row.map(run => (
               <Text color={run.color} dimColor={run.isDim} italic={run.isItalic} weight={run.isBold ? 'bold' : undefined}>
@@ -409,13 +415,13 @@ export const register: Register = on => {
             <Button key={`band-${one.act}`} variant="primary" label={one.label} onPress={async () => $.ui.toast(await act($, one.act), { timeoutMs: 9000 })} />
           ))}
         </Box>
-        <Text dimColor wrap="wrap">
-          {hints(scene.phase, scene.isAuto, scene.update)}
+        <Text dimColor wrap={isTerminal ? 'truncate-end' : 'wrap'}>
+          {hints(scene.phase, scene.isAuto, scene.update, isTerminal)}
         </Text>
       </Box>
     )
 
-    if (e.surface !== 'terminal') {
+    if (!isTerminal) {
       return figures
     }
 
@@ -432,9 +438,51 @@ export const register: Register = on => {
     }
 
     return (
+      // The engine keeps a blank row under the band and clips at it: a negative margin only cuts the bottom row off (tried 2026-12-16).
       <Box gap={2}>
-        <Raster key="dudes" columns={rasterColumns(dudes)} rows={RASTER_ROWS} cells={cells(scene, frame, dudes)} />
+        <Raster key="dudes"columns={rasterColumns(dudes)} rows={RASTER_ROWS} cells={cells(scene, frame, dudes)} />
         {figures}
+      </Box>
+    )
+  })
+
+  // The status line under the prompt (a terminal only): whatever the person's own status line command prints stays
+  // at the left, and the session's figures sit at its right end, where the rows were empty. Narrow: stacked under it.
+  on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
+    const scene = (await read($, view)).scene
+
+    if (scene === null || e.props.maxRows < 2) {
+      return next(e)
+    }
+
+    statusColumns = e.props.columns
+
+    const { Box, Text } = $.ui.resolve(e)
+    const rows = statusRows(scene)
+    const wide = Math.max(...rows.map(row => row.reduce((sum, run) => sum + [...run.text].length, 0)))
+    // What is left between the person's own lines and the figures: the figures end at the row's right edge.
+    const room = e.props.columns - shownWidth(e.props.text) - wide - 2
+    const isBeside = room >= 2
+    const mine = (
+      <Box flexDirection="column">
+        {rows.slice(0, isBeside ? rows.length : Math.max(0, e.props.maxRows - 2)).map(row => (
+          <Text wrap="truncate-end">
+            {row.map(run => (
+              <Text color={run.color} dimColor={run.isDim} weight={run.isBold ? 'bold' : undefined}>
+                {run.text}
+              </Text>
+            ))}
+          </Text>
+        ))}
+      </Box>
+    )
+
+    // The engine's own drawing takes no sized Box above it, so a spacer beside it does the pushing.
+    return (
+      <Box flexDirection={isBeside ? 'row' : 'column'}>
+        {await next(e)}
+        {isBeside ? <Box width={room} /> : null}
+        {mine}
       </Box>
     )
   })

@@ -161,42 +161,69 @@ const fullColor = (scene: Scene) => pctColor(scene.contextPct)
 // One small sign a figure, in the figure's own colour. The cache's sign is a triangle: filled while warm, hollow while cooling.
 const CACHE_SIGN = { none: '○', working: '◉', warm: '▲', cooling: '△', cold: '✻' } as const
 
-/** The band's three lines of figures as coloured runs, as many as the Claudes are tall. The sheet draws the same runs. */
-export function bandRows(scene: Scene): Run[][] {
-  const dot: Run = { text: ' · ', isDim: true }
+const MONEY = '#6fcf7c' // money is green
+// A meter that fills toward a limit runs cool to hot: each cell has its own colour, so the bar's far end shows the heat.
+const HEAT = ['#3ddc84', '#62df78', '#8fe36a', '#c0e458', '#f0df4a', '#ffc53d', '#ffa23a', '#ff7f3f', '#ff5d4d', '#ff3b5c'] as const
+const heatCells = (pct: number | null | undefined) => Math.max(0, Math.min(HEAT.length, Math.round(((pct ?? 0) / 100) * HEAT.length)))
+/** The colour a meter has reached: its last lit cell's, and the coolest while none is lit. */
+export const heatAt = (pct: number | null | undefined) => HEAT[Math.max(0, heatCells(pct) - 1)] ?? HEAT[0]
+/** A ten-cell meter as runs: each lit cell in its own heat colour, the rest dim. */
+export function heatBar(pct: number | null | undefined): Run[] {
+  const lit = heatCells(pct)
+
+  return [...HEAT.slice(0, lit).map(color => ({ text: '█', color }) as Run), ...(lit < HEAT.length ? [{ text: '░'.repeat(HEAT.length - lit), isDim: true } as Run] : [])]
+}
+
+// Each figure as coloured runs: a sign, a dim label, the value. The band and the status line share them.
+function figures(scene: Scene) {
   const effortColor = EFFORT_COLOR[scene.effort] ?? CYAN
   // Absent in a scene an older version stored.
   const week = scene.weekPct ?? null
+  const phaseColor = PHASE_COLOR[scene.phase]
+  const runs = (...list: Run[]) => list
+
+  return {
+    dot: { text: ' · ', isDim: true } as Run,
+    model: runs({ text: '◆ ', color: CLAUDE }, { text: scene.model, color: CLAUDE, isBold: true }),
+    effort: runs({ text: '✦ ', color: effortColor }, { text: 'thinking ', isDim: true }, { text: scene.effort, color: effortColor }),
+    quip: runs({ text: `“${scene.quip}”`, isDim: true, isItalic: true }),
+    context: runs({ text: '▦ ', color: heatAt(scene.contextPct) }, { text: 'context ', isDim: true }, ...heatBar(scene.contextPct), { text: ` ${contextWords(scene)}`, color: heatAt(scene.contextPct) }),
+    week: runs({ text: '◷ ', color: heatAt(week) }, { text: 'week ', isDim: true }, ...(week === null ? [{ text: '--', isDim: true } as Run] : [...heatBar(week), { text: ` ${week}%`, color: heatAt(week) }])),
+    cache: runs({ text: `${CACHE_SIGN[scene.phase]} `, color: phaseColor }, { text: 'cache ', isDim: true }, { text: cacheWords(scene), color: phaseColor, isBold: true }),
+    // The sign is the currency, so the figure does not say it twice.
+    cost: runs({ text: '$ ', color: MONEY }, { text: 'cost ', isDim: true }, { text: costWords(scene).replace('$', ''), color: MONEY }),
+  }
+}
+
+/**
+ * The band's lines of figures as coloured runs. Where the status line under the prompt carries the session's
+ * figures (a terminal), the band keeps one line: the fire's own figure and what the Claudes say about it.
+ * Elsewhere it carries all of them, in three lines. The sheet draws the same runs.
+ */
+export function bandRows(scene: Scene, hasStatusLine = false, hasPet = false): Run[][] {
+  const f = figures(scene)
+
+  return hasStatusLine
+    ? // A pet beside the prompt speaks in a bubble that floats over the band's right end: it has the voice, so the quip steps aside.
+      [hasPet ? f.cache : [...f.cache, f.dot, ...f.quip]]
+    : [
+        [...f.model, f.dot, ...f.effort, f.dot, ...f.quip],
+        [...f.context, f.dot, ...f.week],
+        [...f.cache, f.dot, ...f.cost],
+      ]
+}
+
+/** The widest line of a status line command's output, in cells: its colour codes and link codes take no room. */
+export const shownWidth = (text: string | null) =>
+  Math.max(0, ...(text ?? '').split('\n').map(line => [...line.replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;:]*[A-Za-z]/g, '')].length))
+
+/** The session's figures for the status line under the prompt: two lines, drawn at its right end. */
+export function statusRows(scene: Scene): Run[][] {
+  const f = figures(scene)
 
   return [
-    [
-      { text: '◆ ', color: CLAUDE },
-      { text: scene.model, color: CLAUDE, isBold: true },
-      dot,
-      { text: '✦ ', color: effortColor },
-      { text: 'thinking ', isDim: true },
-      { text: scene.effort, color: effortColor },
-      dot,
-      { text: `“${scene.quip}”`, isDim: true, isItalic: true },
-    ],
-    [
-      { text: '▦ ', color: fullColor(scene) },
-      { text: 'context ', isDim: true },
-      { text: `${bar(scene.contextPct, 10)} ${contextWords(scene)}`, color: fullColor(scene) },
-      dot,
-      { text: '◷ ', color: pctColor(week) },
-      { text: 'week ', isDim: true },
-      { text: week === null ? '--' : `${bar(week, 10)} ${week}%`, color: pctColor(week) },
-    ],
-    [
-      { text: `${CACHE_SIGN[scene.phase]} `, color: PHASE_COLOR[scene.phase] },
-      { text: 'cache ', isDim: true },
-      { text: cacheWords(scene), color: PHASE_COLOR[scene.phase], isBold: true },
-      dot,
-      { text: '● ', color: GOLD },
-      { text: 'cost ', isDim: true },
-      { text: costWords(scene), color: GOLD },
-    ],
+    [...f.model, f.dot, ...f.effort, f.dot, ...f.cost],
+    [...f.context, f.dot, ...f.week],
   ]
 }
 
@@ -217,34 +244,38 @@ export const PROMPTS = {
 } as const
 
 /** The buttons that fit the moment, the one to reach for first. */
-export function options(phase: Phase, isAuto: boolean, update: string | null = null): { act: Act; label: string; hint: string }[] {
+export function options(phase: Phase, isAuto: boolean, update: string | null = null): { act: Act; label: string; hint: string; short: string }[] {
   const auto = {
     act: 'auto' as const,
     label: isAuto ? '↻ Auto: on' : '↻ Auto: off',
     hint: isAuto ? 'stop renewing it for me' : 'renew it for me, a few times',
+    // The maintainer's call: the Auto button says enough by itself, so the short line leaves it out.
+    short: '',
   }
   const compact = 'summarize the chat to shrink it'
   const talk = [
-    { act: 'eli5' as const, label: '? ELI5', hint: 'explain the last answer simply' },
-    { act: 'wrapup' as const, label: '✓ Wrap up', hint: 'save what matters and close out' },
-    ...(update === null ? [] : [{ act: 'update' as const, label: `⇧ Update to ${update}`, hint: 'restart this chat on the new version and reopen it' }]),
+    { act: 'eli5' as const, label: '? ELI5', hint: 'explain the last answer simply', short: 'explain simply' },
+    { act: 'wrapup' as const, label: '✓ Wrap up', hint: 'save what matters and close out', short: 'save and close' },
+    ...(update === null ? [] : [{ act: 'update' as const, label: `⇧ Update to ${update}`, hint: 'restart this chat on the new version and reopen it', short: 'restart on it' }]),
   ]
 
   switch (phase) {
     case 'cold':
-      return [{ act: 'compact', label: '▼ Compact first', hint: compact }, { act: 'feed', label: '+ Relight', hint: 'rewrite the cache now, at full price' }, auto, ...talk]
+      return [{ act: 'compact', label: '▼ Compact first', hint: compact, short: 'shrink chat' }, { act: 'feed', label: '+ Relight', hint: 'rewrite the cache now, at full price', short: 'relight, full price' }, auto, ...talk]
     case 'warm':
     case 'cooling':
-      return [{ act: 'feed', label: '+ Keep warm', hint: 'renew the cache now, small cost' }, auto, { act: 'compact', label: '▼ Compact', hint: compact }, ...talk]
+      return [{ act: 'feed', label: '+ Keep warm', hint: 'renew the cache now, small cost', short: 'renew now' }, auto, { act: 'compact', label: '▼ Compact', hint: compact, short: 'shrink chat' }, ...talk]
     default:
       return [auto]
   }
 }
 
 /** What each button on show will do, said before it is pressed. Each hint leads with its button's icon. */
-export const hints = (phase: Phase, isAuto: boolean, update: string | null = null) =>
+export const hints = (phase: Phase, isAuto: boolean, update: string | null = null, isShort = false) =>
   options(phase, isAuto, update)
-    .map(one => `${one.label.slice(0, 1)} ${one.hint}`)
+    .filter(one => !isShort || one.short !== '')
+    // Short: a few words a button, so the line fits one row beside the Claudes.
+    .map(one => `${one.label.slice(0, 1)} ${isShort ? one.short : one.hint}`)
     .join(' · ')
 
 /** The scene in one or two sentences, for a reader who cannot see the picture. */

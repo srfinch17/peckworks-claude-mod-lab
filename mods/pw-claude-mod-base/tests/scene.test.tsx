@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { bandRows, cells, describe, drawScene, hints, look, options, RASTER_ROWS, rasterColumns } from '../hooks/scene'
+import { bandRows, cells, heatAt, heatBar, shownWidth, describe, drawScene, hints, look, options, RASTER_ROWS, rasterColumns } from '../hooks/scene'
 import type { Facts } from '../hooks/scene'
 import type { Prefs, View } from '../types'
 
@@ -58,6 +58,18 @@ test('the figures are rounded to what the words show, and missing ones say so', 
   expect(scene.weekPct).toBe(7)
   expect(bandRows(left(null, { weekPct: null }))[1]?.map(run => run.text).join('')).toMatch(/week --$/)
   expect(bandRows({ ...scene, weekPct: undefined })[1]?.map(run => run.text).join('')).toMatch(/week --$/)
+  // A status line's width is what shows: colour and link codes take no room, and the widest line counts.
+  expect(shownWidth('\x1b[94mcwd: here\x1b[0m\n\x1b]8;;https://example.test\x07no remote\x1b]8;;\x07 ⎇ main')).toBe(16)
+  expect(shownWidth(null)).toBe(0)
+  // A meter runs cool to hot: one lit cell is the coolest colour, a full one ends on the hottest, and the number takes the colour reached.
+  expect(heatBar(10).map(run => run.text).join('')).toBe('█░░░░░░░░░')
+  expect(heatBar(100)).toHaveLength(10)
+  expect(heatBar(100).at(-1)?.color).toBe(heatAt(100))
+  expect(heatAt(100)).not.toBe(heatAt(10))
+  expect(heatBar(0).map(run => run.text).join('')).toBe('░░░░░░░░░░')
+  // With a pet beside the prompt the band's one line ends at the cache figure: the pet's bubble lands where the quip was.
+  expect(bandRows(scene, true, true)[0]?.map(run => run.text).join('')).toBe('▲ cache WARM · 42 min left')
+  expect(bandRows(scene, true)[0]?.map(run => run.text).join('')).toMatch(/42 min left · “/)
   // A stuffed context has its own lines.
   expect(left(42 * 60_000, { contextPct: 91 }).quip).toMatch(/stuffed|pop|burst/)
 })
@@ -130,13 +142,33 @@ test('the band shows the figures and the buttons, with the Claudes on a terminal
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...BAND, surface })
 
-    expect((await ui.find({ type: 'Text', text: /cache COOLING/ }))?.text).toMatch(/^△ cache COOLING · 7 min left · ● cost ~\$1\.23/)
-    expect((await ui.find({ type: 'Text', text: /▦ context/ }))?.text).toBe('▦ context ████░░░░░░ 42% · ◷ week █░░░░░░░░░ 7%')
-    expect((await ui.find({ type: 'Text', text: /thinking high/ }))?.text).toMatch(/^◆ fable-5-2 · ✦ thinking high/)
+    const isTerminal = surface === 'terminal'
+
+    // A terminal keeps the fire's figure in the band, the rest being under the prompt; the apps get all of them.
+    expect((await ui.find({ type: 'Text', text: /cache COOLING/ }))?.text).toMatch(isTerminal ? /^△ cache COOLING · 7 min left · “/ : /^△ cache COOLING · 7 min left · \$ cost ~1\.23/)
+    expect((await ui.find({ type: 'Text', text: /▦ context/ }))?.text).toBe(isTerminal ? undefined : '▦ context ████░░░░░░ 42% · ◷ week █░░░░░░░░░ 7%')
+    expect((await ui.find({ type: 'Text', text: /thinking high/ }))?.text ?? '').toMatch(isTerminal ? /^$/ : /^◆ fable-5-2 · ✦ thinking high/)
     expect((await ui.findAll({ type: 'Button' })).map(one => one.props.label)).toEqual(['+ Keep warm', '↻ Auto: off', '▼ Compact', '? ELI5', '✓ Wrap up'])
-    expect((await ui.find({ type: 'Text', text: /renew the cache now/ }))?.text).toBe(hints('cooling', false))
-    expect((await ui.findAll({ type: 'Raster' })).length).toBe(surface === 'terminal' ? 1 : 0)
+    expect((await ui.find({ type: 'Text', text: /\+ renew/ }))?.text).toBe(isTerminal ? '+ renew now · ▼ shrink chat · ? explain simply · ✓ save and close' : hints('cooling', false))
+    expect((await ui.findAll({ type: 'Raster' })).length).toBe(isTerminal ? 1 : 0)
     await ui.unmount()
+  }
+
+  // Under the prompt, on a terminal: the person's own status line at the left, the figures at the right.
+  for (const columns of [140, 80]) {
+    const status = await $.ui.mount({
+      plugin: 'pw-claude-mod-base',
+      component: 'StatusLine',
+      requestId: 'status',
+      surface: 'terminal',
+      props: { text: 'cwd: somewhere', isManaged: false, isWorking: false, maxRows: 5, columns },
+    })
+
+    expect((await status.find({ type: 'Text', text: /thinking high/ }))?.text).toBe('◆ fable-5-2 · ✦ thinking high · $ cost ~1.23')
+    expect((await status.find({ type: 'Text', text: /▦ context/ }))?.text).toBe('▦ context ████░░░░░░ 42% · ◷ week █░░░░░░░░░ 7%')
+    // The person's own status line is still in the tree, drawn by the engine.
+    expect(JSON.stringify(await status.drawn())).toMatch(/"type":"engine"/)
+    await status.unmount()
   }
 
   // Hidden: the mod draws nothing of its own.
