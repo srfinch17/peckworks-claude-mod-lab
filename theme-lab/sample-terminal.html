@@ -1,0 +1,136 @@
+<style>
+.term{background:var(--bg);color:var(--text);padding:14px 16px;border-radius:8px;display:grid;grid-template-columns:minmax(0,1fr) 27ch;gap:0 2ch;font-family:"Cascadia Mono","Cascadia Code",Consolas,"Fira Code",Menlo,monospace;font-size:13px;line-height:1.35;text-align:left}
+.term *{box-sizing:border-box}
+.term .st-main{min-width:0}
+.term .st-l{white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.35em}
+.term .st-gap{margin-top:1.35em}
+.term .st-dim{color:var(--inactive)}
+.term .st-sub{color:var(--subtle)}
+.term .st-code{color:var(--suggestion)}
+.term .st-user{background:var(--userMessageBackground);padding:0 1ch}
+.term .st-user.st-hover{background:var(--userMessageBackgroundHover)}
+.term .st-bash{background:var(--bashMessageBackgroundColor);padding:0 1ch}
+.term .st-mem{background:var(--memoryBackgroundColor);padding:0 1ch}
+.term .st-diff{margin-left:5ch}
+.term .st-d{display:flex;white-space:pre}
+.term .st-d i{font-style:normal;width:5ch;flex:none;text-align:right;padding-right:1ch;color:var(--inactive)}
+.term .st-add{background:var(--diffAdded)}
+.term .st-rem{background:var(--diffRemoved)}
+.term .st-dadd{background:var(--diffAddedDimmed)}
+.term .st-drem{background:var(--diffRemovedDimmed)}
+.term .st-wa{background:var(--diffAddedWord)}
+.term .st-wr{background:var(--diffRemovedWord)}
+.term .st-badge{color:var(--inverseText);padding:0 1ch;margin-right:1ch;display:inline-block}
+.term .st-box{border:1px solid var(--st-a);border-radius:4px;padding:0 1ch;margin-top:1.35em}
+.term .st-perm{animation:st-bd 4s ease-in-out infinite}
+.term .st-hi{color:var(--suggestion)}
+.term .st-sel{background:var(--selectionBg)}
+.term .st-sh{background:linear-gradient(90deg,var(--st-a) 0 40%,var(--st-b) 50%,var(--st-a) 60% 100%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:st-sweep 2s linear infinite}
+.term .st-rb{animation-duration:2.4s}
+.term .st-cur{display:inline-block;width:1ch;height:1.1em;vertical-align:text-bottom;background:var(--text);animation:st-blink 1s steps(1) infinite}
+.term .st-rule{border-top:1px solid var(--st-a);margin-top:1.35em;height:0;position:relative}
+.term .st-rule b{position:absolute;top:-.68em;right:1ch;font-weight:normal;background:var(--bg);padding:0 .5ch;color:var(--effortUltra)}
+.term .st-in{border-bottom:1px solid var(--st-a);padding:.2em 0}
+.term .st-var{display:flex;gap:1ch;margin-top:.7em}
+.term .st-var div{flex:1;border-top:1px solid var(--st-a);border-bottom:1px solid var(--st-a);padding:0 .5ch;font-size:12px}
+.term .st-side{background:var(--composerSidebarBackground);align-self:start;padding:.7em 1ch;border-radius:4px}
+.term .st-side .st-d{justify-content:space-between}
+.term .st-ok{color:var(--success)}
+.term .st-err{color:var(--error)}
+.term .st-warn{color:var(--warning)}
+@keyframes st-sweep{from{background-position:100% 0}to{background-position:-100% 0}}
+@keyframes st-blink{50%{opacity:0}}
+@keyframes st-bd{50%{border-color:var(--st-b)}}
+@media (prefers-reduced-motion:reduce){.term *{animation:none!important}.term .st-sh{background:none;color:var(--st-a)}}
+</style>
+<div class="term">
+<div class="st-main">
+<div class="st-l" style="display:flex;gap:2ch"><pre style="margin:0;font:inherit;line-height:1.1;color:var(--claude)" data-token="claude">▐▛███▜▌
+▝▜█████▛▘
+  ▘▘ ▝▝</pre><div><b>Claude Code</b> v2.1.351<div class="st-dim" data-token="inactive">Sonnet 5.5 · Claude Max</div><div class="st-dim" data-token="inactive">~/projects/duration-kit</div></div></div>
+
+<div class="st-l st-user st-gap" data-token="userMessageBackground">❯ add a parseDuration function that turns "1h30m" into seconds</div>
+<div class="st-l st-user st-hover" data-token="userMessageBackgroundHover" style="margin-top:2px">❯ and make it throw on bad input (hovered)</div>
+
+<div class="st-l st-gap"><span data-token="briefLabelYou" style="color:var(--briefLabelYou)">You</span>    <span class="st-dim" data-token="inactive">10:42</span></div>
+<div class="st-l"><span data-token="briefLabelClaude" style="color:var(--briefLabelClaude)">Claude</span> <span class="st-dim" data-token="inactive">10:42</span></div>
+
+<div class="st-l st-gap">I will add <span class="st-code" data-token="suggestion">parseDuration()</span> to <span class="st-code" data-token="suggestion">src/duration.ts</span> and cover it in the <span data-token="suggestion" style="color:var(--suggestion);text-decoration:underline">test suite</span>.</div>
+
+<div class="st-l st-gap"><span data-token="success" style="color:var(--success)">●</span> <b>Read</b>(src/duration.ts)</div>
+<div class="st-l st-dim" data-token="inactive">  ⎿  Read 42 lines</div>
+
+<div class="st-l st-gap"><span data-token="success" style="color:var(--success)">●</span> <b>Update</b>(src/duration.ts)</div>
+<div class="st-l st-dim" data-token="inactive">  ⎿  Added 4 lines, removed 3 lines</div>
+<div class="st-diff">
+<div class="st-d st-rem" data-token="diffRemoved"><i>12</i>-export function parseDuration(s) {</div>
+<div class="st-d st-rem" data-token="diffRemoved"><i>13</i>-  const n = <span class="st-wr" data-token="diffRemovedWord">parseInt(s)</span>;</div>
+<div class="st-d st-rem" data-token="diffRemoved"><i>14</i>-  return n;</div>
+<div class="st-d st-add" data-token="diffAdded"><i>12</i>+export function parseDuration(s: string): number {</div>
+<div class="st-d st-add" data-token="diffAdded"><i>13</i>+  const m = <span class="st-wa" data-token="diffAddedWord">/^(?:(\d+)h)?(?:(\d+)m)?$/.exec(s)</span>;</div>
+<div class="st-d st-add" data-token="diffAdded"><i>14</i>+  if (!m) throw new Error(`bad duration: ${<span class="st-wa" data-token="diffAddedWord">s</span>}`);</div>
+<div class="st-d st-add" data-token="diffAdded"><i>15</i>+  return (+m[1] || 0) * 3600 + (+m[2] || 0) * 60;</div>
+</div>
+
+<div class="st-l st-gap"><span data-token="success" style="color:var(--success)">●</span> <b>Bash</b>(npm test)</div>
+<div class="st-l st-dim" data-token="inactive">  ⎿  &gt; duration-kit@1.0.0 test</div>
+<div class="st-l">     <span class="st-ok" data-token="success">✓ 12 passed</span> <span class="st-dim" data-token="inactive">(1.4s)</span></div>
+<div class="st-l"><span data-token="error" style="color:var(--error)">●</span> <b>Bash</b>(npm run lint)</div>
+<div class="st-l st-err" data-token="error">  ⎿  Error: exit code 1: src/duration.ts:14 unexpected template</div>
+<div class="st-l st-warn" data-token="warning">  ⚠ 2 tests were skipped; coverage may be incomplete</div>
+
+<div class="st-l st-gap st-dim" data-token="inactive">Rejected edit:</div>
+<div class="st-diff">
+<div class="st-d st-drem" data-token="diffRemovedDimmed"><i>20</i>-  return (+m[1] || 0) * 3600;</div>
+<div class="st-d st-dadd" data-token="diffAddedDimmed"><i>20</i>+  return (+m[1] || 0) * 3600 + <span class="st-wa" data-token="diffAddedWord">(+m[2] || 0) * 60</span>;</div>
+</div>
+
+<div class="st-l st-bash st-gap" data-token="bashMessageBackgroundColor"><span data-token="bashBorder" style="color:var(--bashBorder)">!</span> git status --short</div>
+<div class="st-l st-mem" data-token="memoryBackgroundColor" style="margin-top:2px"><span data-token="remember" style="color:var(--remember)">#</span> <span data-token="remember" style="color:var(--remember)">Remembered:</span> durations are always whole seconds</div>
+
+<div class="st-box st-perm" data-token="permission" style="--st-a:var(--permission);--st-b:var(--permissionShimmer)">
+<div class="st-l" style="color:var(--permission)" data-token="permission"><b>Bash command</b></div>
+<div class="st-l">  npm publish --dry-run</div>
+<div class="st-l">Do you want to proceed?</div>
+<div class="st-l st-hi" data-token="suggestion">❯ 1. Yes</div>
+<div class="st-l">  2. Yes, and don't ask again for npm commands</div>
+<div class="st-l">  3. No, and tell Claude what to do differently</div>
+</div>
+
+<div class="st-box" data-token="planMode" style="--st-a:var(--planMode)">
+<div class="st-l" style="color:var(--planMode)" data-token="planMode"><b>Ready to code?</b> Here is Claude's plan:</div>
+<div class="st-l">  1. Add unit parser for h, m, s</div>
+<div class="st-l">  2. Reject empty and negative input</div>
+<div class="st-l">  3. Export and document in README</div>
+</div>
+
+<div class="st-l st-gap"><span class="st-badge" data-token="red_FOR_SUBAGENTS_ONLY" style="background:var(--red_FOR_SUBAGENTS_ONLY)">red</span><span class="st-badge" data-token="blue_FOR_SUBAGENTS_ONLY" style="background:var(--blue_FOR_SUBAGENTS_ONLY)">blue</span><span class="st-badge" data-token="green_FOR_SUBAGENTS_ONLY" style="background:var(--green_FOR_SUBAGENTS_ONLY)">green</span><span class="st-badge" data-token="yellow_FOR_SUBAGENTS_ONLY" style="background:var(--yellow_FOR_SUBAGENTS_ONLY)">yellow</span><span class="st-badge" data-token="purple_FOR_SUBAGENTS_ONLY" style="background:var(--purple_FOR_SUBAGENTS_ONLY)">purple</span><span class="st-badge" data-token="orange_FOR_SUBAGENTS_ONLY" style="background:var(--orange_FOR_SUBAGENTS_ONLY)">orange</span><span class="st-badge" data-token="pink_FOR_SUBAGENTS_ONLY" style="background:var(--pink_FOR_SUBAGENTS_ONLY)">pink</span><span class="st-badge" data-token="cyan_FOR_SUBAGENTS_ONLY" style="background:var(--cyan_FOR_SUBAGENTS_ONLY)">cyan</span></div>
+<div class="st-l"><span class="st-badge" data-token="merged" style="background:var(--merged)">⑂ Merged</span> <span class="st-dim" data-token="inactive">PR #42</span>  <span data-token="ide" style="color:var(--ide)">◆ IDE connected</span>  <span class="st-sh" data-token="fastMode" style="--st-a:var(--fastMode);--st-b:var(--fastModeShimmer)">↯ fast</span>  <span class="st-sh st-rb" data-token="rainbow_red" style="--st-a:var(--rainbow_red);--st-b:var(--rainbow_red_shimmer)">u</span><span class="st-sh st-rb" data-token="rainbow_orange" style="--st-a:var(--rainbow_orange);--st-b:var(--rainbow_orange_shimmer)">l</span><span class="st-sh st-rb" data-token="rainbow_yellow" style="--st-a:var(--rainbow_yellow);--st-b:var(--rainbow_yellow_shimmer)">t</span><span class="st-sh st-rb" data-token="rainbow_green" style="--st-a:var(--rainbow_green);--st-b:var(--rainbow_green_shimmer)">r</span><span class="st-sh st-rb" data-token="rainbow_blue" style="--st-a:var(--rainbow_blue);--st-b:var(--rainbow_blue_shimmer)">a</span><span class="st-sh st-rb" data-token="rainbow_indigo" style="--st-a:var(--rainbow_indigo);--st-b:var(--rainbow_indigo_shimmer)">t</span><span class="st-sh st-rb" data-token="rainbow_violet" style="--st-a:var(--rainbow_violet);--st-b:var(--rainbow_violet_shimmer)">h</span><span class="st-sh st-rb" data-token="rainbow_red" style="--st-a:var(--rainbow_red);--st-b:var(--rainbow_red_shimmer)">i</span><span class="st-sh st-rb" data-token="rainbow_orange" style="--st-a:var(--rainbow_orange);--st-b:var(--rainbow_orange_shimmer)">n</span><span class="st-sh st-rb" data-token="rainbow_yellow" style="--st-a:var(--rainbow_yellow);--st-b:var(--rainbow_yellow_shimmer)">k</span></div>
+
+<div class="st-l st-gap">Done. The <span class="st-sel" data-token="selectionBg">parser rejects anything but h and m</span> units for now.</div>
+
+<div class="st-l st-gap"><span class="st-sh" data-token="claude" style="--st-a:var(--claude);--st-b:var(--claudeShimmer)">✻ Pondering…</span> <span class="st-dim" data-token="inactive">(12s · ↑ 1.2k tokens · </span><span class="st-sh" data-token="inactiveShimmer" style="--st-a:var(--inactive);--st-b:var(--inactiveShimmer)">esc to interrupt</span><span class="st-dim">)</span></div>
+
+<div class="st-rule" data-token="promptBorder" style="--st-a:var(--promptBorder)"><b data-token="effortUltra">ultracode</b></div>
+<div class="st-in" data-token="promptBorder" style="--st-a:var(--promptBorder)">❯ fix the lint error<span class="st-cur"></span></div>
+<div class="st-var">
+<div data-token="promptBorder" style="--st-a:var(--promptBorder)"><span class="st-sh" data-token="promptBorderShimmer" style="--st-a:var(--promptBorder);--st-b:var(--promptBorderShimmer)">❯ normal</span></div>
+<div data-token="bashBorder" style="--st-a:var(--bashBorder)"><span style="color:var(--bashBorder)">! git log</span></div>
+<div data-token="planMode" style="--st-a:var(--planMode)"><span style="color:var(--planMode)">❯ plan</span></div>
+</div>
+
+<div class="st-l" style="margin-top:.7em"><span class="st-sh" data-token="warning" style="--st-a:var(--warning);--st-b:var(--warningShimmer)">⏵⏵ auto mode on</span> <span class="st-dim" data-token="inactive">(shift+tab to cycle)</span>  <span data-token="autoAccept" style="color:var(--autoAccept)">⏵⏵ accept edits on</span></div>
+<div class="st-l"><span data-token="planMode" style="color:var(--planMode)">⏸ plan mode on</span>   <span class="st-dim" data-token="inactive">Weekly</span> <span data-token="rate_limit_fill" style="color:var(--rate_limit_fill)">▓▓▓</span><span data-token="rate_limit_empty" style="color:var(--rate_limit_empty)">░░░░░░░</span> <span class="st-dim" data-token="inactive">31%</span></div>
+</div>
+
+<div class="st-side" data-token="composerSidebarBackground">
+<div class="st-l"><b>Diff</b> <span class="st-sub" data-token="subtle">──────────</span></div>
+<div class="st-d" data-token="text"><span>src/duration.ts</span></div>
+<div class="st-d"><span class="st-ok" data-token="diffAdded">+4</span><span class="st-err" data-token="diffRemoved">-3</span></div>
+<div class="st-d st-gap"><span>test/duration.test.ts</span></div>
+<div class="st-d"><span class="st-ok">+18</span><span class="st-err">-0</span></div>
+<div class="st-d st-gap"><span>README.md</span></div>
+<div class="st-d"><span class="st-ok">+2</span><span class="st-err">-1</span></div>
+<div class="st-l st-gap st-dim" data-token="inactive">3 files changed</div>
+</div>
+</div>

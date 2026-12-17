@@ -1,0 +1,41 @@
+/* The page wears the theme it is showing: its trim comes from the same tokens as the sample terminal. */
+* { box-sizing: border-box; }
+body { margin: 0; background: #07090d; color: var(--text); font: 13px/1.4 "Cascadia Mono", "Cascadia Code", Consolas, Menlo, monospace; }
+header { display: flex; align-items: baseline; gap: 16px; padding: 14px 20px 6px; }
+header h1 { margin: 0; font-size: 18px; letter-spacing: 3px; color: var(--claude); }
+header p { margin: 0; color: var(--inactive); }
+main { display: grid; grid-template-columns: 250px minmax(0, 1fr) 330px; gap: 16px; padding: 10px 20px 30px; align-items: start; }
+h2 { margin: 0 0 8px; font-size: 11px; letter-spacing: 2px; color: var(--inactive); text-transform: uppercase; }
+.card { display: block; width: 100%; text-align: left; margin: 0 0 8px; padding: 9px 10px; background: var(--composerSidebarBackground); color: var(--text); border: 1px solid var(--subtle); border-radius: 7px; font: inherit; cursor: pointer; transition: border-color .15s, transform .15s; }
+.card:hover { border-color: var(--claude); transform: translateX(3px); }
+.card b { display: block; }
+.card span { display: block; color: var(--inactive); font-size: 11.5px; margin: 2px 0 6px; }
+.dots { display: flex; gap: 4px; }
+.dots i { width: 22px; height: 10px; border-radius: 3px; }
+.panel { background: var(--composerSidebarBackground); border: 1px solid var(--subtle); border-radius: 8px; padding: 12px; margin-bottom: 14px; }
+.row { display: grid; grid-template-columns: 78px 1fr auto; gap: 8px; align-items: center; margin-bottom: 7px; color: var(--inactive); }
+.row input[type=text] { grid-column: 2 / 4; background: #0008; border: 1px solid var(--subtle); border-radius: 5px; color: var(--text); font: inherit; padding: 4px 6px; }
+.row input[type=color] { width: 100%; height: 26px; padding: 0; border: 1px solid var(--subtle); border-radius: 5px; background: none; }
+.row input[type=range] { width: 100%; accent-color: var(--claude); }
+.row output { color: var(--text); min-width: 4ch; text-align: right; }
+#read { color: var(--inactive); margin: 2px 0 0; }
+#legend section { margin-bottom: 12px; }
+#legend h3 { margin: 0; font-size: 13px; color: var(--text); }
+#legend p { margin: 1px 0 6px; color: var(--inactive); font-size: 11.5px; line-height: 1.3; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 6px 2px 3px; background: #0006; border: 1px solid var(--subtle); border-radius: 4px; color: var(--text); font: 11px/1.3 inherit; font-family: inherit; cursor: default; }
+.chip:hover { border-color: var(--text); }
+.chip i { width: 14px; height: 14px; border-radius: 3px; }
+.out { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.out button { background: none; border: 1px solid var(--claude); color: var(--claude); border-radius: 5px; padding: 5px 10px; font: inherit; cursor: pointer; }
+.out button:hover { background: var(--claude); color: var(--inverseText); }
+.out button.done { border-color: var(--success); color: var(--success); }
+textarea { width: 100%; background: #0008; color: var(--inactive); border: 1px solid var(--subtle); border-radius: 5px; font: 11px/1.3 inherit; font-family: inherit; margin-top: 8px; }
+#recipe { height: 54px; }
+#json { height: 110px; }
+#stage { border: 1px solid var(--subtle); border-radius: 9px; overflow: hidden; }
+/* Where a hovered colour is used. */
+#stage .lit { outline: 2px solid var(--text); outline-offset: 1px; animation: lit .7s ease-in-out infinite alternate; }
+@keyframes lit { from { outline-color: var(--text); } to { outline-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { #stage .lit { animation: none; } .card { transition: none; } }
+@media (max-width: 1250px) { main { grid-template-columns: 220px minmax(0, 1fr); } main > aside:last-child { grid-column: 1 / 3; } }

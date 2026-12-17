@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Theme lab</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230c0c0c'/%3E%3Crect x='2' y='3' width='4' height='10' fill='%23d97757'/%3E%3Crect x='6' y='3' width='4' height='10' fill='%2362df78'/%3E%3Crect x='10' y='3' width='4' height='10' fill='%236f9bff'/%3E%3C/svg%3E">
+<style>/* The page wears the theme it is showing: its trim comes from the same tokens as the sample terminal. */
+* { box-sizing: border-box; }
+body { margin: 0; background: #07090d; color: var(--text); font: 13px/1.4 "Cascadia Mono", "Cascadia Code", Consolas, Menlo, monospace; }
+header { display: flex; align-items: baseline; gap: 16px; padding: 14px 20px 6px; }
+header h1 { margin: 0; font-size: 18px; letter-spacing: 3px; color: var(--claude); }
+header p { margin: 0; color: var(--inactive); }
+main { display: grid; grid-template-columns: 250px minmax(0, 1fr) 330px; gap: 16px; padding: 10px 20px 30px; align-items: start; }
+h2 { margin: 0 0 8px; font-size: 11px; letter-spacing: 2px; color: var(--inactive); text-transform: uppercase; }
+.card { display: block; width: 100%; text-align: left; margin: 0 0 8px; padding: 9px 10px; background: var(--composerSidebarBackground); color: var(--text); border: 1px solid var(--subtle); border-radius: 7px; font: inherit; cursor: pointer; transition: border-color .15s, transform .15s; }
+.card:hover { border-color: var(--claude); transform: translateX(3px); }
+.card b { display: block; }
+.card span { display: block; color: var(--inactive); font-size: 11.5px; margin: 2px 0 6px; }
+.dots { display: flex; gap: 4px; }
+.dots i { width: 22px; height: 10px; border-radius: 3px; }
+.panel { background: var(--composerSidebarBackground); border: 1px solid var(--subtle); border-radius: 8px; padding: 12px; margin-bottom: 14px; }
+.row { display: grid; grid-template-columns: 78px 1fr auto; gap: 8px; align-items: center; margin-bottom: 7px; color: var(--inactive); }
+.row input[type=text] { grid-column: 2 / 4; background: #0008; border: 1px solid var(--subtle); border-radius: 5px; color: var(--text); font: inherit; padding: 4px 6px; }
+.row input[type=color] { width: 100%; height: 26px; padding: 0; border: 1px solid var(--subtle); border-radius: 5px; background: none; }
+.row input[type=range] { width: 100%; accent-color: var(--claude); }
+.row output { color: var(--text); min-width: 4ch; text-align: right; }
+#read { color: var(--inactive); margin: 2px 0 0; }
+#legend section { margin-bottom: 12px; }
+#legend h3 { margin: 0; font-size: 13px; color: var(--text); }
+#legend p { margin: 1px 0 6px; color: var(--inactive); font-size: 11.5px; line-height: 1.3; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 6px 2px 3px; background: #0006; border: 1px solid var(--subtle); border-radius: 4px; color: var(--text); font: 11px/1.3 inherit; font-family: inherit; cursor: default; }
+.chip:hover { border-color: var(--text); }
+.chip i { width: 14px; height: 14px; border-radius: 3px; }
+.out { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.out button { background: none; border: 1px solid var(--claude); color: var(--claude); border-radius: 5px; padding: 5px 10px; font: inherit; cursor: pointer; }
+.out button:hover { background: var(--claude); color: var(--inverseText); }
+.out button.done { border-color: var(--success); color: var(--success); }
+textarea { width: 100%; background: #0008; color: var(--inactive); border: 1px solid var(--subtle); border-radius: 5px; font: 11px/1.3 inherit; font-family: inherit; margin-top: 8px; }
+#recipe { height: 54px; }
+#json { height: 110px; }
+#stage { border: 1px solid var(--subtle); border-radius: 9px; overflow: hidden; }
+/* Where a hovered colour is used. */
+#stage .lit { outline: 2px solid var(--text); outline-offset: 1px; animation: lit .7s ease-in-out infinite alternate; }
+@keyframes lit { from { outline-color: var(--text); } to { outline-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { #stage .lit { animation: none; } .card { transition: none; } }
+@media (max-width: 1250px) { main { grid-template-columns: 220px minmax(0, 1fr); } main > aside:last-child { grid-column: 1 / 3; } }
+</style></head>
+<body>
+<header><h1>THEME LAB</h1><p>One colour or one mood in, a whole Claude Code theme out. Colour follows meaning: hover a colour at the right to see where it is used.</p></header>
+<main>
+<aside><h2>Moods</h2><div id="cards"></div></aside>
+<section>
+<div id="stage"><style>
+.term{background:var(--bg);color:var(--text);padding:14px 16px;border-radius:8px;display:grid;grid-template-columns:minmax(0,1fr) 27ch;gap:0 2ch;font-family:"Cascadia Mono","Cascadia Code",Consolas,"Fira Code",Menlo,monospace;font-size:13px;line-height:1.35;text-align:left}
+.term *{box-sizing:border-box}
+.term .st-main{min-width:0}
+.term .st-l{white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.35em}
+.term .st-gap{margin-top:1.35em}
+.term .st-dim{color:var(--inactive)}
+.term .st-sub{color:var(--subtle)}
+.term .st-code{color:var(--suggestion)}
+.term .st-user{background:var(--userMessageBackground);padding:0 1ch}
+.term .st-user.st-hover{background:var(--userMessageBackgroundHover)}
+.term .st-bash{background:var(--bashMessageBackgroundColor);padding:0 1ch}
+.term .st-mem{background:var(--memoryBackgroundColor);padding:0 1ch}
+.term .st-diff{margin-left:5ch}
+.term .st-d{display:flex;white-space:pre}
+.term .st-d i{font-style:normal;width:5ch;flex:none;text-align:right;padding-right:1ch;color:var(--inactive)}
+.term .st-add{background:var(--diffAdded)}
+.term .st-rem{background:var(--diffRemoved)}
+.term .st-dadd{background:var(--diffAddedDimmed)}
+.term .st-drem{background:var(--diffRemovedDimmed)}
+.term .st-wa{background:var(--diffAddedWord)}
+.term .st-wr{background:var(--diffRemovedWord)}
+.term .st-badge{color:var(--inverseText);padding:0 1ch;margin-right:1ch;display:inline-block}
+.term .st-box{border:1px solid var(--st-a);border-radius:4px;padding:0 1ch;margin-top:1.35em}
+.term .st-perm{animation:st-bd 4s ease-in-out infinite}
+.term .st-hi{color:var(--suggestion)}
+.term .st-sel{background:var(--selectionBg)}
+.term .st-sh{background:linear-gradient(90deg,var(--st-a) 0 40%,var(--st-b) 50%,var(--st-a) 60% 100%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:st-sweep 2s linear infinite}
+.term .st-rb{animation-duration:2.4s}
+.term .st-cur{display:inline-block;width:1ch;height:1.1em;vertical-align:text-bottom;background:var(--text);animation:st-blink 1s steps(1) infinite}
+.term .st-rule{border-top:1px solid var(--st-a);margin-top:1.35em;height:0;position:relative}
+.term .st-rule b{position:absolute;top:-.68em;right:1ch;font-weight:normal;background:var(--bg);padding:0 .5ch;color:var(--effortUltra)}
+.term .st-in{border-bottom:1px solid var(--st-a);padding:.2em 0}
+.term .st-var{display:flex;gap:1ch;margin-top:.7em}
+.term .st-var div{flex:1;border-top:1px solid var(--st-a);border-bottom:1px solid var(--st-a);padding:0 .5ch;font-size:12px}
+.term .st-side{background:var(--composerSidebarBackground);align-self:start;padding:.7em 1ch;border-radius:4px}
+.term .st-side .st-d{justify-content:space-between}
+.term .st-ok{color:var(--success)}
+.term .st-err{color:var(--error)}
+.term .st-warn{color:var(--warning)}
+@keyframes st-sweep{from{background-position:100% 0}to{background-position:-100% 0}}
+@keyframes st-blink{50%{opacity:0}}
+@keyframes st-bd{50%{border-color:var(--st-b)}}
+@media (prefers-reduced-motion:reduce){.term *{animation:none!important}.term .st-sh{background:none;color:var(--st-a)}}
+</style>
+<div class="term">
+<div class="st-main">
+<div class="st-l" style="display:flex;gap:2ch"><pre style="margin:0;font:inherit;line-height:1.1;color:var(--claude)" data-token="claude">▐▛███▜▌
+▝▜█████▛▘
+  ▘▘ ▝▝</pre><div><b>Claude Code</b> v2.1.351<div class="st-dim" data-token="inactive">Sonnet 5.5 · Claude Max</div><div class="st-dim" data-token="inactive">~/projects/duration-kit</div></div></div>
+
+<div class="st-l st-user st-gap" data-token="userMessageBackground">❯ add a parseDuration function that turns "1h30m" into seconds</div>
+<div class="st-l st-user st-hover" data-token="userMessageBackgroundHover" style="margin-top:2px">❯ and make it throw on bad input (hovered)</div>
+
+<div class="st-l st-gap"><span data-token="briefLabelYou" style="color:var(--briefLabelYou)">You</span>    <span class="st-dim" data-token="inactive">10:42</span></div>
+<div class="st-l"><span data-token="briefLabelClaude" style="color:var(--briefLabelClaude)">Claude</span> <span class="st-dim" data-token="inactive">10:42</span></div>
+
+<div class="st-l st-gap">I will add <span class="st-code" data-token="suggestion">parseDuration()</span> to <span class="st-code" data-token="suggestion">src/duration.ts</span> and cover it in the <span data-token="suggestion" style="color:var(--suggestion);text-decoration:underline">test suite</span>.</div>
+
+<div class="st-l st-gap"><span data-token="success" style="color:var(--success)">●</span> <b>Read</b>(src/duration.ts)</div>
+<div class="st-l st-dim" data-token="inactive">  ⎿  Read 42 lines</div>
+
+<div class="st-l st-gap"><span data-token="success" style="color:var(--success)">●</span> <b>Update</b>(src/duration.ts)</div>
+<div class="st-l st-dim" data-token="inactive">  ⎿  Added 4 lines, removed 3 lines</div>
+<div class="st-diff">
+<div class="st-d st-rem" data-token="diffRemoved"><i>12</i>-export function parseDuration(s) {</div>
+<div class="st-d st-rem" data-token="diffRemoved"><i>13</i>-  const n = <span class="st-wr" data-token="diffRemovedWord">parseInt(s)</span>;</div>
+<div class="st-d st-rem" data-token="diffRemoved"><i>14</i>-  return n;</div>
+<div class="st-d st-add" data-token="diffAdded"><i>12</i>+export function parseDuration(s: string): number {</div>
+<div class="st-d st-add" data-token="diffAdded"><i>13</i>+  const m = <span class="st-wa" data-token="diffAddedWord">/^(?:(\d+)h)?(?:(\d+)m)?$/.exec(s)</span>;</div>
+<div class="st-d st-add" data-token="diffAdded"><i>14</i>+  if (!m) throw new Error(`bad duration: ${<span class="st-wa" data-token="diffAddedWord">s</span>}`);</div>
+<div class="st-d st-add" data-token="diffAdded"><i>15</i>+  return (+m[1] || 0) * 3600 + (+m[2] || 0) * 60;</div>
+</div>
+
+<div class="st-l st-gap"><span data-token="success" style="color:var(--success)">●</span> <b>Bash</b>(npm test)</div>
+<div class="st-l st-dim" data-token="inactive">  ⎿  &gt; duration-kit@1.0.0 test</div>
+<div class="st-l">     <span class="st-ok" data-token="success">✓ 12 passed</span> <span class="st-dim" data-token="inactive">(1.4s)</span></div>
+<div class="st-l"><span data-token="error" style="color:var(--error)">●</span> <b>Bash</b>(npm run lint)</div>
+<div class="st-l st-err" data-token="error">  ⎿  Error: exit code 1: src/duration.ts:14 unexpected template</div>
+<div class="st-l st-warn" data-token="warning">  ⚠ 2 tests were skipped; coverage may be incomplete</div>
+
+<div class="st-l st-gap st-dim" data-token="inactive">Rejected edit:</div>
+<div class="st-diff">
+<div class="st-d st-drem" data-token="diffRemovedDimmed"><i>20</i>-  return (+m[1] || 0) * 3600;</div>
+<div class="st-d st-dadd" data-token="diffAddedDimmed"><i>20</i>+  return (+m[1] || 0) * 3600 + <span class="st-wa" data-token="diffAddedWord">(+m[2] || 0) * 60</span>;</div>
+</div>
+
+<div class="st-l st-bash st-gap" data-token="bashMessageBackgroundColor"><span data-token="bashBorder" style="color:var(--bashBorder)">!</span> git status --short</div>
+<div class="st-l st-mem" data-token="memoryBackgroundColor" style="margin-top:2px"><span data-token="remember" style="color:var(--remember)">#</span> <span data-token="remember" style="color:var(--remember)">Remembered:</span> durations are always whole seconds</div>
+
+<div class="st-box st-perm" data-token="permission" style="--st-a:var(--permission);--st-b:var(--permissionShimmer)">
+<div class="st-l" style="color:var(--permission)" data-token="permission"><b>Bash command</b></div>
+<div class="st-l">  npm publish --dry-run</div>
+<div class="st-l">Do you want to proceed?</div>
+<div class="st-l st-hi" data-token="suggestion">❯ 1. Yes</div>
+<div class="st-l">  2. Yes, and don't ask again for npm commands</div>
+<div class="st-l">  3. No, and tell Claude what to do differently</div>
+</div>
+
+<div class="st-box" data-token="planMode" style="--st-a:var(--planMode)">
+<div class="st-l" style="color:var(--planMode)" data-token="planMode"><b>Ready to code?</b> Here is Claude's plan:</div>
+<div class="st-l">  1. Add unit parser for h, m, s</div>
+<div class="st-l">  2. Reject empty and negative input</div>
+<div class="st-l">  3. Export and document in README</div>
+</div>
+
+<div class="st-l st-gap"><span class="st-badge" data-token="red_FOR_SUBAGENTS_ONLY" style="background:var(--red_FOR_SUBAGENTS_ONLY)">red</span><span class="st-badge" data-token="blue_FOR_SUBAGENTS_ONLY" style="background:var(--blue_FOR_SUBAGENTS_ONLY)">blue</span><span class="st-badge" data-token="green_FOR_SUBAGENTS_ONLY" style="background:var(--green_FOR_SUBAGENTS_ONLY)">green</span><span class="st-badge" data-token="yellow_FOR_SUBAGENTS_ONLY" style="background:var(--yellow_FOR_SUBAGENTS_ONLY)">yellow</span><span class="st-badge" data-token="purple_FOR_SUBAGENTS_ONLY" style="background:var(--purple_FOR_SUBAGENTS_ONLY)">purple</span><span class="st-badge" data-token="orange_FOR_SUBAGENTS_ONLY" style="background:var(--orange_FOR_SUBAGENTS_ONLY)">orange</span><span class="st-badge" data-token="pink_FOR_SUBAGENTS_ONLY" style="background:var(--pink_FOR_SUBAGENTS_ONLY)">pink</span><span class="st-badge" data-token="cyan_FOR_SUBAGENTS_ONLY" style="background:var(--cyan_FOR_SUBAGENTS_ONLY)">cyan</span></div>
+<div class="st-l"><span class="st-badge" data-token="merged" style="background:var(--merged)">⑂ Merged</span> <span class="st-dim" data-token="inactive">PR #42</span>  <span data-token="ide" style="color:var(--ide)">◆ IDE connected</span>  <span class="st-sh" data-token="fastMode" style="--st-a:var(--fastMode);--st-b:var(--fastModeShimmer)">↯ fast</span>  <span class="st-sh st-rb" data-token="rainbow_red" style="--st-a:var(--rainbow_red);--st-b:var(--rainbow_red_shimmer)">u</span><span class="st-sh st-rb" data-token="rainbow_orange" style="--st-a:var(--rainbow_orange);--st-b:var(--rainbow_orange_shimmer)">l</span><span class="st-sh st-rb" data-token="rainbow_yellow" style="--st-a:var(--rainbow_yellow);--st-b:var(--rainbow_yellow_shimmer)">t</span><span class="st-sh st-rb" data-token="rainbow_green" style="--st-a:var(--rainbow_green);--st-b:var(--rainbow_green_shimmer)">r</span><span class="st-sh st-rb" data-token="rainbow_blue" style="--st-a:var(--rainbow_blue);--st-b:var(--rainbow_blue_shimmer)">a</span><span class="st-sh st-rb" data-token="rainbow_indigo" style="--st-a:var(--rainbow_indigo);--st-b:var(--rainbow_indigo_shimmer)">t</span><span class="st-sh st-rb" data-token="rainbow_violet" style="--st-a:var(--rainbow_violet);--st-b:var(--rainbow_violet_shimmer)">h</span><span class="st-sh st-rb" data-token="rainbow_red" style="--st-a:var(--rainbow_red);--st-b:var(--rainbow_red_shimmer)">i</span><span class="st-sh st-rb" data-token="rainbow_orange" style="--st-a:var(--rainbow_orange);--st-b:var(--rainbow_orange_shimmer)">n</span><span class="st-sh st-rb" data-token="rainbow_yellow" style="--st-a:var(--rainbow_yellow);--st-b:var(--rainbow_yellow_shimmer)">k</span></div>
+
+<div class="st-l st-gap">Done. The <span class="st-sel" data-token="selectionBg">parser rejects anything but h and m</span> units for now.</div>
+
+<div class="st-l st-gap"><span class="st-sh" data-token="claude" style="--st-a:var(--claude);--st-b:var(--claudeShimmer)">✻ Pondering…</span> <span class="st-dim" data-token="inactive">(12s · ↑ 1.2k tokens · </span><span class="st-sh" data-token="inactiveShimmer" style="--st-a:var(--inactive);--st-b:var(--inactiveShimmer)">esc to interrupt</span><span class="st-dim">)</span></div>
+
+<div class="st-rule" data-token="promptBorder" style="--st-a:var(--promptBorder)"><b data-token="effortUltra">ultracode</b></div>
+<div class="st-in" data-token="promptBorder" style="--st-a:var(--promptBorder)">❯ fix the lint error<span class="st-cur"></span></div>
+<div class="st-var">
+<div data-token="promptBorder" style="--st-a:var(--promptBorder)"><span class="st-sh" data-token="promptBorderShimmer" style="--st-a:var(--promptBorder);--st-b:var(--promptBorderShimmer)">❯ normal</span></div>
+<div data-token="bashBorder" style="--st-a:var(--bashBorder)"><span style="color:var(--bashBorder)">! git log</span></div>
+<div data-token="planMode" style="--st-a:var(--planMode)"><span style="color:var(--planMode)">❯ plan</span></div>
+</div>
+
+<div class="st-l" style="margin-top:.7em"><span class="st-sh" data-token="warning" style="--st-a:var(--warning);--st-b:var(--warningShimmer)">⏵⏵ auto mode on</span> <span class="st-dim" data-token="inactive">(shift+tab to cycle)</span>  <span data-token="autoAccept" style="color:var(--autoAccept)">⏵⏵ accept edits on</span></div>
+<div class="st-l"><span data-token="planMode" style="color:var(--planMode)">⏸ plan mode on</span>   <span class="st-dim" data-token="inactive">Weekly</span> <span data-token="rate_limit_fill" style="color:var(--rate_limit_fill)">▓▓▓</span><span data-token="rate_limit_empty" style="color:var(--rate_limit_empty)">░░░░░░░</span> <span class="st-dim" data-token="inactive">31%</span></div>
+</div>
+
+<div class="st-side" data-token="composerSidebarBackground">
+<div class="st-l"><b>Diff</b> <span class="st-sub" data-token="subtle">──────────</span></div>
+<div class="st-d" data-token="text"><span>src/duration.ts</span></div>
+<div class="st-d"><span class="st-ok" data-token="diffAdded">+4</span><span class="st-err" data-token="diffRemoved">-3</span></div>
+<div class="st-d st-gap"><span>test/duration.test.ts</span></div>
+<div class="st-d"><span class="st-ok">+18</span><span class="st-err">-0</span></div>
+<div class="st-d st-gap"><span>README.md</span></div>
+<div class="st-d"><span class="st-ok">+2</span><span class="st-err">-1</span></div>
+<div class="st-l st-gap st-dim" data-token="inactive">3 files changed</div>
+</div>
+</div>
+</div>
+</section>
+<aside>
+<div class="panel"><h2>This mood</h2>
+<label class="row">name<input id="name" type="text"></label>
+<label class="row">mood<input id="words" type="text"></label>
+<label class="row">Claude<input id="accent" type="color"><span></span></label>
+<label class="row">you<input id="second" type="color"><span><input id="auto" type="checkbox"> auto</span></label>
+<label class="row">vivid<input id="vivid" type="range" min="0" max="1" step="0.05"><output id="vividOut"></output></label>
+<label class="row">contrast<input id="contrast" type="range" min="0" max="1" step="0.05"><output id="contrastOut"></output></label>
+<label class="row">terminal<input id="bg" type="color" value="#0c0c0c"><span></span></label>
+<p id="read"></p>
+<div class="out"><button data-copy="recipe">Copy recipe</button><button id="save">Save theme file</button><button data-copy="json">Copy theme</button></div>
+<textarea id="recipe" readonly></textarea><textarea id="json" readonly></textarea>
+</div>
+<div class="panel"><h2>Colour by meaning</h2><div id="legend"></div></div>
+</aside>
+</main>
+<script>
+// From a recipe (a mood in five values) to every colour of a Claude Code theme.
+// Pure: no files, no engine. The page inlines this file, so it runs the same in Node and in a browser.
+//
+//   recipe { accent, second?, vivid, contrast }  ->  roles (what a thing MEANS)  ->  one colour a token
+//
+// Colours are worked out in OKLCH: L is how light a colour looks, C how colourful, H its hue in degrees.
+// Two colours with the same L look equally bright, which plain RGB or HSL do not give, so "all the mode
+// indicators at one brightness" is one number here.
+
+// ---------------------------------------------------------------- colour maths
+
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
+const toLinear = v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+const toGamma = v => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)
+
+function hexToRgb(hex) {
+  const h = hex.replace('#', '')
+  const full = h.length === 3 ? [...h].map(c => c + c).join('') : h
+
+  return [0, 2, 4].map(i => parseInt(full.slice(i, i + 2), 16) / 255)
+}
+
+function hexToOklch(hex) {
+  const [r, g, b] = hexToRgb(hex).map(toLinear)
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
+
+  return { L, C: Math.hypot(A, B), H: ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360 }
+}
+
+function oklchToRgb(L, C, H) {
+  const a = C * Math.cos((H * Math.PI) / 180)
+  const b = C * Math.sin((H * Math.PI) / 180)
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
+
+  return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s]
+}
+
+/** A colour by how light, how colourful and which hue. A colour a screen cannot show is made less colourful until it can. */
+function oklch(L, C, H) {
+  let c = Math.max(0, C)
+  let rgb = oklchToRgb(L, c, H)
+
+  for (let i = 0; i < 40 && rgb.some(v => v < -0.0005 || v > 1.0005); i += 1) {
+    c *= 0.94
+    rgb = oklchToRgb(L, c, H)
+  }
+
+  return `#${rgb.map(v => Math.round(clamp(toGamma(clamp(v, 0, 1)), 0, 1) * 255).toString(16).padStart(2, '0')).join('')}`
+}
+
+/** How readable one colour is on another, 1 (the same) to 21 (black on white). 4.5 is the usual floor for text. */
+function contrast(hexA, hexB) {
+  const lum = hex => {
+    const [r, g, b] = hexToRgb(hex).map(toLinear)
+
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const [hi, lo] = [lum(hexA), lum(hexB)].sort((x, y) => y - x)
+
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+// The shortest way round the colour wheel from one hue to another, in degrees (-180 to 180).
+const turn = (from, to) => ((to - from + 540) % 360) - 180
+
+// A hue that keeps its meaning (red still reads as red) but leans a little toward the theme's own colour.
+const lean = (home, toward, by, limit) => (home + clamp(turn(home, toward) * by, -limit, limit) + 360) % 360
+
+// ---------------------------------------------------------------- the meanings
+
+// Where a meaning lives on the colour wheel. These do not move far: a theme may tint "error", never make it green.
+const HOME = { red: 25, orange: 55, yellow: 95, green: 150, cyan: 200, blue: 255, indigo: 280, purple: 300, violet: 315, pink: 350 }
+
+/**
+ * The groups a person sees, in the order the page shows them. Every token belongs to exactly one:
+ * things in one group share a colour family, so the screen can be read by colour.
+ */
+const GROUPS = [
+  { id: 'voice', title: 'Claude', why: 'Anything that is Claude speaking or working takes the theme’s main colour.', tokens: ['claude', 'claudeShimmer', 'briefLabelClaude', 'rate_limit_fill', 'rate_limit_empty'] },
+  { id: 'you', title: 'You', why: 'Your side of the conversation takes the second colour: your messages, your input box, what you pick.', tokens: ['promptBorder', 'promptBorderShimmer', 'briefLabelYou', 'userMessageBackground', 'userMessageBackgroundHover', 'suggestion', 'selectionBg'] },
+  { id: 'quiet', title: 'Quiet', why: 'Plain text and everything that should stay out of the way: greys, tinted slightly with the main colour.', tokens: ['text', 'inverseText', 'inactive', 'inactiveShimmer', 'subtle', 'composerSidebarBackground'] },
+  { id: 'good', title: 'Good', why: 'It worked, it was added. Always a green, leaning toward the theme.', tokens: ['success', 'diffAdded', 'diffAddedDimmed', 'diffAddedWord'] },
+  { id: 'bad', title: 'Bad', why: 'It failed, it was removed. Always a red.', tokens: ['error', 'diffRemoved', 'diffRemovedDimmed', 'diffRemovedWord'] },
+  { id: 'care', title: 'Careful', why: 'Look before going on: warnings, and auto mode running by itself. Always a yellow or amber.', tokens: ['warning', 'warningShimmer'] },
+  { id: 'ask', title: 'Asking you', why: 'Claude has stopped and needs an answer.', tokens: ['permission', 'permissionShimmer'] },
+  { id: 'modes', title: 'Modes', why: 'Which mode the session is in. Each mode has its own hue, all at one brightness, so none shouts.', tokens: ['planMode', 'autoAccept', 'bashBorder', 'bashMessageBackgroundColor', 'fastMode', 'fastModeShimmer', 'effortUltra'] },
+  { id: 'places', title: 'Places', why: 'Things outside the chat: memory notes, the editor, a merged pull request.', tokens: ['remember', 'memoryBackgroundColor', 'ide', 'merged'] },
+  { id: 'agents', title: 'Helpers', why: 'Each helper agent’s name colour: eight hues at one brightness, so they tell apart without one looking more important.', tokens: ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'pink'].map(c => `${c}_FOR_SUBAGENTS_ONLY`) },
+  { id: 'rainbow', title: 'Rainbow', why: 'The ultrathink rainbow, at the theme’s own brightness and strength.', tokens: ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet'].flatMap(c => [`rainbow_${c}`, `rainbow_${c}_shimmer`]) },
+]
+
+const TOKENS = GROUPS.flatMap(group => group.tokens)
+
+/** The four values a recipe may leave out. */
+const DEFAULTS = { vivid: 0.7, contrast: 0.7 }
+
+/**
+ * A recipe to a theme. `accent` is the one colour that must be given; `second` is worked out when absent
+ * (150 degrees round the wheel: far enough to read as another voice, not so far as to fight).
+ * `vivid` 0 to 1: grey to neon. `contrast` 0 to 1: soft to crisp.
+ */
+function derive(recipe) {
+  const vivid = clamp(recipe.vivid ?? DEFAULTS.vivid, 0, 1)
+  const crisp = clamp(recipe.contrast ?? DEFAULTS.contrast, 0, 1)
+  const a = hexToOklch(recipe.accent)
+  const s = recipe.second ? hexToOklch(recipe.second) : { ...a, H: (a.H + 150) % 360 }
+  // The most colourful any token may be, and how light the bright things are.
+  const cMax = 0.045 + 0.15 * vivid
+  const up = (crisp - 0.7) * 0.1
+  const fg = 0.75 + up
+  // A near-grey accent gives a near-grey theme: its own strength caps the main colours.
+  const aC = Math.min(Math.max(a.C, 0.02), cMax * 1.15)
+  const sC = Math.min(Math.max(s.C, 0.02), cMax)
+  const tint = Math.min(0.018, 0.006 + a.C * 0.08)
+  // Green leans least: a little way toward yellow it turns olive, and stops reading as "it worked".
+  const good = lean(HOME.green, a.H, 0.2, 9)
+  const bad = lean(HOME.red, a.H, 0.2, 14)
+  const care = lean(HOME.yellow - 10, a.H, 0.2, 14)
+  // A mode's hue: its home, leaning a little to the theme.
+  const mode = home => lean(home, a.H, 0.15, 18)
+  const bash = mode(HOME.pink)
+  const memory = mode(HOME.blue + 10)
+  const o = {}
+
+  // Claude: the accent as given, kept inside a readable band of lightness.
+  o.claude = oklch(clamp(a.L, 0.64, 0.82) + up, aC, a.H)
+  o.claudeShimmer = oklch(clamp(a.L, 0.64, 0.82) + 0.13 + up, aC * 0.7, a.H)
+  o.briefLabelClaude = o.claude
+  o.rate_limit_fill = oklch(0.7 + up, aC, a.H)
+  o.rate_limit_empty = oklch(0.33, Math.min(aC, 0.035), a.H)
+
+  // You: the second colour. The input border is on screen all day, so it is the calmest of them.
+  o.promptBorder = oklch(0.58 + up, sC * 0.55, s.H)
+  o.promptBorderShimmer = oklch(0.78 + up, sC * 0.7, s.H)
+  o.briefLabelYou = oklch(fg + 0.04, sC * 0.9, s.H)
+  o.userMessageBackground = oklch(0.27, Math.min(sC, 0.035), s.H)
+  o.userMessageBackgroundHover = oklch(0.32, Math.min(sC, 0.045), s.H)
+  o.suggestion = oklch(fg + 0.04, sC, s.H)
+  o.selectionBg = oklch(0.38, Math.min(sC, 0.075), s.H)
+
+  // Quiet: greys that carry a breath of the accent.
+  o.text = oklch(0.91 + up * 0.6, tint, a.H)
+  o.inverseText = oklch(0.17, tint, a.H)
+  o.inactive = oklch(0.66 + up, tint * 1.3, a.H)
+  o.inactiveShimmer = oklch(0.8 + up, tint * 1.3, a.H)
+  o.subtle = oklch(0.43 + up, tint * 1.5, a.H)
+  o.composerSidebarBackground = oklch(0.2, tint, a.H)
+
+  // Good, bad, careful: hues that keep their meaning. Backgrounds are dark enough for text to sit on.
+  o.success = oklch(fg + 0.04, cMax, good)
+  o.diffAdded = oklch(0.34, Math.min(cMax, 0.085), good)
+  o.diffAddedDimmed = oklch(0.26, 0.04, good)
+  o.diffAddedWord = oklch(0.46, Math.min(cMax * 1.2, 0.13), good)
+  o.error = oklch(fg - 0.04, cMax * 1.1, bad)
+  o.diffRemoved = oklch(0.34, Math.min(cMax, 0.095), bad)
+  o.diffRemovedDimmed = oklch(0.26, 0.045, bad)
+  o.diffRemovedWord = oklch(0.46, Math.min(cMax * 1.2, 0.14), bad)
+  o.warning = oklch(fg + 0.08, cMax, care)
+  o.warningShimmer = oklch(fg + 0.17, cMax * 0.6, care)
+
+  // Asking you: a blue-violet that is none of the signals above.
+  o.permission = oklch(fg, cMax, mode(HOME.indigo - 10))
+  o.permissionShimmer = oklch(fg + 0.11, cMax * 0.7, mode(HOME.indigo - 10))
+
+  // Modes: one brightness, a hue each.
+  o.planMode = oklch(fg, cMax, mode(HOME.cyan))
+  o.autoAccept = oklch(fg, cMax, mode(HOME.purple))
+  o.bashBorder = oklch(fg, cMax, bash)
+  o.bashMessageBackgroundColor = oklch(0.26, 0.04, bash)
+  o.fastMode = oklch(fg, cMax, mode(HOME.orange))
+  o.fastModeShimmer = oklch(fg + 0.12, cMax * 0.7, mode(HOME.orange))
+  o.effortUltra = oklch(fg + 0.04, cMax, mode(HOME.violet + 15))
+
+  // Places.
+  o.remember = oklch(fg, cMax, memory)
+  o.memoryBackgroundColor = oklch(0.26, 0.04, memory)
+  o.ide = oklch(fg - 0.03, cMax, mode(HOME.blue - 15))
+  o.merged = oklch(fg - 0.03, cMax, mode(HOME.purple + 5))
+
+  // Helpers and the rainbow: named hues, so they stay near home, at the theme's brightness and strength.
+  for (const name of ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'pink']) {
+    o[`${name}_FOR_SUBAGENTS_ONLY`] = oklch(fg, cMax, lean(HOME[name], a.H, 0.08, 8))
+  }
+
+  for (const name of ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet']) {
+    o[`rainbow_${name}`] = oklch(fg + 0.02, cMax, HOME[name])
+    o[`rainbow_${name}_shimmer`] = oklch(fg + 0.13, cMax * 0.65, HOME[name])
+  }
+
+  return { name: recipe.name, base: 'dark', overrides: o }
+}
+
+/** The five colours that sum a theme up, for a card: Claude, you, good, bad, careful. */
+const swatches = theme => ['claude', 'suggestion', 'success', 'error', 'warning'].map(token => theme.overrides[token])
+
+const RECIPES = [{"slug":"campfire","name":"PW Campfire","words":"warm, cosy, the little Claudes by the fire","accent":"#d97757","second":"#ffb000","vivid":0.75,"contrast":0.7},{"slug":"deep-sea","name":"PW Deep Sea","words":"calm, cool, far under water","accent":"#2ec4b6","second":"#6f9bff","vivid":0.65,"contrast":0.65},{"slug":"amber-monitor","name":"PW Amber Monitor","words":"an old amber screen in a dark room","accent":"#ffb000","second":"#ff8a3d","vivid":0.8,"contrast":0.75},{"slug":"arc-console","name":"PW Arc Console","words":"a sci-fi film console: ice blue with a warm spark","accent":"#4fd8ff","second":"#ffb347","vivid":0.85,"contrast":0.8},{"slug":"synthwave","name":"PW Synthwave","words":"neon at midnight, loud on purpose","accent":"#ff4fd8","second":"#3df2ff","vivid":1,"contrast":0.85},{"slug":"sakura","name":"PW Sakura","words":"a soft spring morning, petals","accent":"#ff9ec4","second":"#8fd6c1","vivid":0.5,"contrast":0.6},{"slug":"forest","name":"PW Forest","words":"moss, bark, quiet","accent":"#7bc67b","second":"#c9a66b","vivid":0.5,"contrast":0.6},{"slug":"ghost","name":"PW Ghost","words":"almost no colour: only meaning keeps its hue","accent":"#c8d3e0","second":"#9fb2c8","vivid":0.25,"contrast":0.7}]
+// The page's own script. build.mjs puts derive.mjs (its exports made plain) and RECIPES above this.
+/* global derive, GROUPS, swatches, contrast, RECIPES, DEFAULTS */
+
+const $ = id => document.getElementById(id)
+const stage = $('stage')
+let current = { ...RECIPES[0] }
+let isAutoSecond = false
+
+// One recipe in, the whole page recoloured: the sample terminal, the legend, the page's own trim.
+function apply() {
+  const recipe = { ...current, second: isAutoSecond ? undefined : current.second }
+  const theme = derive(recipe)
+
+  for (const [token, color] of Object.entries(theme.overrides)) {
+    document.documentElement.style.setProperty(`--${token}`, color)
+  }
+
+  document.documentElement.style.setProperty('--bg', $('bg').value)
+  $('legend').innerHTML = GROUPS.map(
+    group =>
+      `<section><h3>${group.title}</h3><p>${group.why}</p><div class="chips">${group.tokens
+        .map(token => `<button class="chip" data-show="${token}" title="${token} ${theme.overrides[token]}"><i style="background:${theme.overrides[token]}"></i>${token.replace('_FOR_SUBAGENTS_ONLY', ' helper').replace('rainbow_', '')}</button>`)
+        .join('')}</div></section>`,
+  ).join('')
+  $('vividOut').textContent = Number(current.vivid).toFixed(2)
+  $('contrastOut').textContent = Number(current.contrast).toFixed(2)
+  // How readable plain text is on the terminal's background: under 7 is worth a look.
+  const ratio = contrast(theme.overrides.text, $('bg').value)
+
+  $('read').textContent = `text on background ${ratio.toFixed(1)} : 1${ratio < 7 ? ' (low)' : ''}`
+  $('recipe').value = JSON.stringify({ ...recipe, slug: slugOf(current.name) })
+  $('json').value = JSON.stringify(theme, null, 2)
+
+  return theme
+}
+
+const slugOf = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'theme'
+
+function cards() {
+  $('cards').innerHTML = RECIPES.map((recipe, i) => {
+    const dots = swatches(derive(recipe)).map(color => `<i style="background:${color}"></i>`).join('')
+
+    return `<button class="card" data-pick="${i}"><b>${recipe.name}</b><span>${recipe.words}</span><div class="dots">${dots}</div></button>`
+  }).join('')
+}
+
+function load(recipe) {
+  current = { ...DEFAULTS, ...recipe }
+  isAutoSecond = recipe.second === undefined
+  $('name').value = current.name
+  $('words').value = current.words ?? ''
+  $('accent').value = current.accent
+  $('second').value = current.second ?? derive(current).overrides.suggestion
+  $('auto').checked = isAutoSecond
+  $('vivid').value = current.vivid
+  $('contrast').value = current.contrast
+  apply()
+}
+
+document.addEventListener('click', e => {
+  const pick = e.target.closest('[data-pick]')
+
+  if (pick) {
+    load(RECIPES[Number(pick.dataset.pick)])
+  }
+
+  const copy = e.target.closest('[data-copy]')
+
+  if (copy) {
+    navigator.clipboard.writeText($(copy.dataset.copy).value).then(() => {
+      copy.classList.add('done')
+      setTimeout(() => copy.classList.remove('done'), 1200)
+    })
+  }
+
+  if (e.target.id === 'save') {
+    // A browser page cannot write into ~/.claude/themes; it hands over the file to drop there.
+    const link = document.createElement('a')
+
+    link.href = URL.createObjectURL(new Blob([$('json').value], { type: 'application/json' }))
+    link.download = `${slugOf(current.name)}.json`
+    link.click()
+  }
+})
+
+// Hover a colour in the legend: every place the sample terminal uses it lights up.
+document.addEventListener('mouseover', e => {
+  const chip = e.target.closest('[data-show]')
+
+  for (const el of stage.querySelectorAll('.lit')) {
+    el.classList.remove('lit')
+  }
+
+  if (chip) {
+    for (const el of stage.querySelectorAll(`[data-token="${chip.dataset.show}"]`)) {
+      el.classList.add('lit')
+    }
+  }
+})
+
+for (const id of ['name', 'words', 'accent', 'second', 'vivid', 'contrast', 'bg', 'auto']) {
+  $(id).addEventListener('input', () => {
+    current = { ...current, name: $('name').value, words: $('words').value, accent: $('accent').value, second: $('second').value, vivid: Number($('vivid').value), contrast: Number($('contrast').value) }
+    // Touching the second colour means it is chosen, not worked out.
+    isAutoSecond = id === 'second' ? false : $('auto').checked
+    $('auto').checked = isAutoSecond
+    apply()
+  })
+}
+
+cards()
+// index.html?mood=3 opens on the fourth mood: for a link, and for photographing each one.
+load(RECIPES[Number(new URLSearchParams(location.search).get('mood') ?? 0)] ?? RECIPES[0])
+
+</script>
+</body></html>
