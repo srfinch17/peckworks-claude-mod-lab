@@ -75,6 +75,31 @@ night") or type `/pw-theme-lab:theme`. Claude writes a recipe of four values (Cl
 colour, how vivid, how crisp), a script works out every theme colour from it, and the new theme
 lands in `~/.claude/themes/`, where a running session picks it up.
 
+To try themes on the session you are in, type `/themes`. The built-in `/theme` list shows names
+only, so comparing five themes means opening it five times.
+
+One step first, and only once: the first `/themes` makes a theme called "PW Flip" that looks like
+the theme you have, and asks you to pick it in `/theme`. Claude Code lets a mod switch between its
+own built-in themes but not to a custom one, and it does reload a theme file that changes. So
+`/themes` keeps you on that one theme and repaints its file with the colours of whichever theme you
+flip to. Your other theme files are only read, never written.
+
+After that, `/themes` puts a row above the prompt and from then on:
+
+| You do | What happens |
+|---|---|
+| Press the left or right arrow key | The whole session changes to the previous or next theme at once. The list goes round at both ends |
+| Type `/themes` again, or press Keep | The theme showing stays, and the row goes away |
+| Type `/themes back`, or press Back | The theme that was on when you started comes back |
+| Send a message | Same as Keep, so the arrow keys go back to moving the cursor |
+
+The row names the theme and its place in the list, and shows six words in that theme's own colours
+(Claude, you, good, careful, bad, quiet). It flips through Claude Code's own themes and every
+theme in `~/.claude/themes/`, starting on the one PW Flip shows. A theme that only a plugin ships, with no
+copy in that folder, is not in the list, and nor is `auto`. Your theme setting stays "PW Flip" the
+whole time: what you keep is what that one file holds. The arrow keys are for the terminal; the row's
+Previous and Next buttons do the same anywhere.
+
 Every colour is worked out from what it means: Claude, the usage meter, you, picking, quiet text,
 good, bad, careful, asking, modes, places, helpers, the rainbow. Good is a green, bad a red and
 careful a yellow in every theme. Where Claude's colour or yours is itself green, red or amber, those

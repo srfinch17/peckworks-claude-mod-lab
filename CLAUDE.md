@@ -6,7 +6,7 @@ a band above the prompt, a side panel, a slash command, a hook on tool calls.
 ## Layout
 
 - `mods/<name>/`: one folder a mod (`.claude-plugin/plugin.json`, `hooks/`, `types/`, `tests/`).
-- `mods/pw-theme-lab/`: not a mod but a plugin of themes (`themes/`, written by `lab/build.mjs`, never by hand), a skill (`skills/theme/`) and the lab that makes them (`lab/`). After a change to `lab/`: `node mods/pw-theme-lab/lab/build.mjs`.
+- `mods/pw-theme-lab/`: a plugin of themes (`themes/`, written by `lab/build.mjs`, never by hand), a skill (`skills/theme/`), the lab that makes them (`lab/`), and since 0.2.0 a small mod (`hooks/`, `types/`, `tests/`): `/themes` flips through every theme with the arrow keys and shows each at once by rewriting one theme file, `~/.claude/themes/pw-flip.json`, which the person picks in `/theme` once (the engine refuses a custom theme from `$.config.set` and does not repaint on a settings.json edit). After a change to `lab/`: `node mods/pw-theme-lab/lab/build.mjs`.
 - `mods/pw-claude-mod-base/`: the base mod. Copy its shape for a new one (see the skill below).
 - `.claude-plugin/marketplace.json`: one entry a mod, so the repo installs as a marketplace.
 - `tools/check.mjs`: type check + `claude plugin validate` + `claude plugin test`, every mod.
