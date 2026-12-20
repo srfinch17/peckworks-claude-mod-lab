@@ -17,4 +17,6 @@ export const RECIPES = [
   { slug: 'seventies', name: 'PW Seventies', words: 'avocado and harvest gold, a wood-panel den', accent: '#a3ad4a', second: '#e0a030', vivid: 0.55, contrast: 0.65 },
   { slug: 'blueprint', name: 'PW Blueprint', words: 'a drafting table: blue paper, chalk-white lines', accent: '#6fa8ff', second: '#e8e4d0', vivid: 0.55, contrast: 0.75 },
   { slug: 'aurora', name: 'PW Aurora', words: 'northern lights: green ribbons over violet sky', accent: '#7cf0c0', second: '#b48cff', vivid: 0.8, contrast: 0.7 },
+  { slug: 'cyberpunk', name: 'PW Cyberpunk', words: 'cyberpunk', accent: '#00e5ff', second: '#ff2bd6', vivid: 0.95, contrast: 0.8 },
+  { slug: 'alien', name: 'PW Alien', words: 'reminiscent of the Alien movie, like all old green text terminals and that kinda vibe', accent: '#35f06a', second: '#ffb000', vivid: 0.8, contrast: 0.78 },
 ]

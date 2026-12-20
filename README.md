@@ -67,7 +67,7 @@ desktop app the scene is a picture in a small widget, and `/pwbase big` docks it
 
 ### pw-theme-lab
 
-Twelve colour themes for Claude Code, each made from one mood, and a way to make more without
+Fourteen colour themes for Claude Code, each made from one mood, and a way to make more without
 picking 63 colours by hand. Install it and the themes are in `/theme`, marked as from the plugin.
 
 To make a new one, say the mood or a colour in any session ("make me a theme: a rainy arcade at

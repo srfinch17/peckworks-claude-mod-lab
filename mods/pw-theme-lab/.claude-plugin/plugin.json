@@ -1,7 +1,7 @@
 {
   "name": "pw-theme-lab",
-  "version": "0.2.0",
-  "description": "Twelve colour themes made from a mood each, a skill that turns a mood or one colour you name into a new theme, and /themes to flip through every theme and see each one at once",
+  "version": "0.2.1",
+  "description": "Fourteen colour themes made from a mood each, a skill that turns a mood or one colour you name into a new theme, and /themes to flip through every theme and see each one at once",
   "author": { "name": "peckworks" },
   "license": "MIT",
   "types": "./types/index.d.ts"
